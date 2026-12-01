@@ -81,6 +81,13 @@ classDiagram
         - **int** id
         - **str** name
     }
+    
+    class Gender {
+        <<enum>>
+        Male
+        Female
+        No Gender
+    }
 
     class PokeBox["Pokémon Box"] { }
 
@@ -88,6 +95,7 @@ classDiagram
     Species --> "*" Move : learnset
     Species --> "1" Stats
     Species --> "1..3" Ability: abilities
+    Species --> "1..2" Gender
     
     Pokemon --> "1" Species
     Pokemon --> "1..4" Move : moves
@@ -96,6 +104,7 @@ classDiagram
     Pokemon --> "1" Stats : EVs
     Pokemon --> "0..1" Item
     Pokemon --> "1" Nature
+    Pokemon --> "1" Gender
 
     Move --> "1" Type
     Move --> "1" Category
