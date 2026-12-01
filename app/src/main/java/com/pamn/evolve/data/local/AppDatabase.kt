@@ -19,9 +19,6 @@ import com.pamn.evolve.data.local.catalog.entity.SpeciesGenderCrossRef
 import com.pamn.evolve.data.local.catalog.entity.SpeciesMoveCrossRef
 import com.pamn.evolve.data.local.catalog.entity.SpeciesTypeCrossRef
 import com.pamn.evolve.data.local.converter.DatabaseConverters
-import com.pamn.evolve.data.local.dao.PokemonCajaDao
-import com.pamn.evolve.data.local.entity.PokemonCajaEntity
-import com.pamn.evolve.data.local.entity.UsuarioEntity
 import com.pamn.evolve.data.local.user.dao.UserDataDao
 import com.pamn.evolve.data.local.user.entity.PokeBoxEntity
 import com.pamn.evolve.data.local.user.entity.PokeBoxPokemonCrossRef
@@ -32,7 +29,6 @@ import com.pamn.evolve.data.local.user.entity.TeamPokemonCrossRef
 
 @Database(
     entities = [
-        UsuarioEntity::class, PokemonCajaEntity::class,
         SpeciesEntity::class, MoveEntity::class, AbilityEntity::class, ItemEntity::class, NatureEntity::class,
         SpeciesTypeCrossRef::class, SpeciesMoveCrossRef::class, SpeciesAbilityCrossRef::class,
         SpeciesGenderCrossRef::class, CatalogSyncEntity::class,
@@ -44,7 +40,6 @@ import com.pamn.evolve.data.local.user.entity.TeamPokemonCrossRef
 )
 @TypeConverters(DatabaseConverters::class)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun pokemonCajaDao(): PokemonCajaDao
     abstract fun catalogDao(): CatalogDao
     abstract fun userDataDao(): UserDataDao
 

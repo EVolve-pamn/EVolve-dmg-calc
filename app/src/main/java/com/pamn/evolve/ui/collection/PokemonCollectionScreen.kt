@@ -127,19 +127,19 @@ private fun SpeciesRow(pokemon: PokemonSpecies) {
             Text("#${pokemon.id} ${pokemon.name}", style = MaterialTheme.typography.titleMedium)
             pokemon.boxSpriteUri?.let { spriteUri ->
                 AsyncImage(
-                    model = spriteUri, contentDescription = "${pokemon.name} box sprite",
+                    model = spriteUri, contentDescription = "${pokemon.name} animated fifth-generation icon",
                     modifier = Modifier.size(48.dp),
                 )
             }
             pokemon.battleFrontSpriteUri?.let { spriteUri ->
                 AsyncImage(
-                    model = spriteUri, contentDescription = "${pokemon.name} Black and White front battle sprite",
+                    model = spriteUri, contentDescription = "${pokemon.name} animated Black and White front battle sprite",
                     modifier = Modifier.size(48.dp),
                 )
             }
             pokemon.battleBackSpriteUri?.let { spriteUri ->
                 AsyncImage(
-                    model = spriteUri, contentDescription = "${pokemon.name} Black and White back battle sprite",
+                    model = spriteUri, contentDescription = "${pokemon.name} animated Black and White back battle sprite",
                     modifier = Modifier.size(48.dp),
                 )
             }

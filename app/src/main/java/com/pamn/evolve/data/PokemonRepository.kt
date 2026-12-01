@@ -49,7 +49,8 @@ class PokemonRepository(context: Context) {
         if (!catalog.exists()) return@withContext true
         val saved = JSONArray(catalog.readText())
         saved.length() == 0 || !saved.getJSONObject(0).has("spriteCombateFrontal") ||
-            !saved.getJSONObject(0).has("spriteCombateTrasero")
+            !saved.getJSONObject(0).has("spriteCombateTrasero") ||
+            saved.getJSONObject(0).optString("spriteCajaTipo") != "gen-v-icon-animated"
     }
 
     suspend fun haveFreshLocalCatalogs(maxAgeMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean =
@@ -334,13 +335,17 @@ class PokemonRepository(context: Context) {
                 val blackWhite = pokemon.getJSONObject("sprites").optJSONObject("versions")
                     ?.optJSONObject("generation-v")?.optJSONObject("black-white")
                 val animatedBlackWhite = blackWhite?.optJSONObject("animated")
-                val boxUrl = blackWhite?.optionalString("front_default")
+                val generationV = pokemon.getJSONObject("sprites").optJSONObject("versions")
+                    ?.optJSONObject("generation-v")
+                val icons = generationV?.optJSONObject("icons")
+                val boxUrl = icons?.optJSONObject("animated")?.optionalString("front_default")
+                    ?: icons?.optionalString("front_default")
                 val battleFrontUrl = animatedBlackWhite?.optionalString("front_default")
                     ?: blackWhite?.optionalString("front_default")
                 val battleBackUrl = animatedBlackWhite?.optionalString("back_default")
                     ?: blackWhite?.optionalString("back_default")
                 val boxPath = boxUrl?.let {
-                    downloadSprite(it, File(boxDir, "$id-$safeName.png"))
+                    downloadSprite(it, File(boxDir, "$id-$safeName.${it.spriteExtension()}"))
                         ?: error("Could not download box sprite for $name")
                 }
                 val battleFrontPath = battleFrontUrl?.let {
@@ -420,6 +425,7 @@ class PokemonRepository(context: Context) {
                 put("generosPosibles", JSONArray(item.possibleGenders))
                 put("estadisticasBase", JSONObject(item.baseStats))
                 put("spriteCaja", item.boxSpritePath ?: JSONObject.NULL)
+                put("spriteCajaTipo", "gen-v-icon-animated")
                 put("spriteCombateFrontal", item.battleFrontSpritePath ?: JSONObject.NULL)
                 put("spriteCombateTrasero", item.battleBackSpritePath ?: JSONObject.NULL)
             })
