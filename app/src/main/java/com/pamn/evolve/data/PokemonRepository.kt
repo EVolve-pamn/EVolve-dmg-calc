@@ -1,30 +1,217 @@
 package com.pamn.evolve.data
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.ConcurrentHashMap
 
 /** PokeAPI importer and JSON file store. No Room database is used here. */
 class PokemonRepository(context: Context) {
+    private val contextFilesDir = context.filesDir
     private val root = File(context.filesDir, "pokemon_catalog")
     private val catalog = File(root, "species.json")
     private val boxDir = File(root, "sprites/box")
     private val battleDir = File(root, "sprites/battle")
+    private val movesFile = File(root, "moves.json")
+    private val abilitiesFile = File(root, "abilities.json")
+    private val itemsFile = File(root, "held_items.json")
+    private val requestLimit = Semaphore(6)
 
     suspend fun loadCached(): List<PokemonSpecies> = withContext(Dispatchers.IO) {
         if (!catalog.exists()) return@withContext emptyList()
-        decodeCatalog(catalog.readText())
+        decodeCatalog(catalog.readText()).takeIf { species ->
+            species.all { item ->
+                listOfNotNull(item.boxSpritePath, item.battleFrontSpritePath, item.battleBackSpritePath)
+                    .all { File(contextFilesDir, it).isFile }
+            }
+        }.orEmpty().map(::attachSpriteUris)
     }
 
-    suspend fun needsGenderDataRefresh(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun needsPokemonCatalogRefresh(): Boolean = withContext(Dispatchers.IO) {
         if (!catalog.exists()) return@withContext true
         val saved = JSONArray(catalog.readText())
-        saved.length() == 0 || !saved.getJSONObject(0).has("generosPosibles")
+        saved.length() == 0 || !saved.getJSONObject(0).has("spriteCombateFrontal") ||
+            !saved.getJSONObject(0).has("spriteCombateTrasero")
+    }
+
+    suspend fun loadMoves(): List<MoveEntry> = readArray(movesFile) { json ->
+        MoveEntry(json.getInt("id"), json.getString("name"), json.getString("type"),
+            json.getString("damageCategory"), json.nullableInt("power"), json.nullableInt("accuracy"),
+            json.nullableInt("pp"), json.getInt("priority"), json.getString("effect"))
+    }
+
+    suspend fun loadAbilities(): List<AbilityEntry> = readArray(abilitiesFile) { json ->
+        AbilityEntry(json.getInt("id"), json.getString("name"), json.getString("effect"))
+    }
+
+    suspend fun loadHeldItems(): List<HeldItemEntry> = withContext(Dispatchers.IO) {
+        if (!itemsFile.isFile) return@withContext emptyList()
+        try {
+            val array = JSONArray(itemsFile.readText())
+            if ((0 until array.length()).any { !array.getJSONObject(it).optBoolean("battleRelevant", false) }) {
+                return@withContext emptyList()
+            }
+            (0 until array.length()).map { index ->
+                val json = array.getJSONObject(index)
+                HeldItemEntry(json.getInt("id"), json.getString("name"), json.getString("category"), json.getString("effect"))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun refreshMoves(onEntry: (MoveEntry, Int, Int) -> Unit): List<MoveEntry> =
+        refreshNamedCatalog("move", movesFile, onEntry, { it.toJson() }) { json ->
+            MoveEntry(
+                id = json.getInt("id"), name = json.getString("name"),
+                type = json.getJSONObject("type").getString("name"),
+                damageCategory = json.getJSONObject("damage_class").getString("name"),
+                power = json.nullableInt("power"), accuracy = json.nullableInt("accuracy"),
+                pp = json.nullableInt("pp"), priority = json.getInt("priority"), effect = json.englishEffect(),
+            )
+        }
+
+    suspend fun refreshAbilities(onEntry: (AbilityEntry, Int, Int) -> Unit): List<AbilityEntry> =
+        refreshNamedCatalog("ability", abilitiesFile, onEntry, { it.toJson() }) { json ->
+            AbilityEntry(json.getInt("id"), json.getString("name"), json.englishEffect())
+        }
+
+    suspend fun refreshHeldItems(onEntry: (HeldItemEntry, Int, Int) -> Unit): List<HeldItemEntry> =
+        withContext(Dispatchers.IO) {
+            root.mkdirs()
+            // Only request items explicitly marked for battle use or Pokémon holding.
+            // Berry items are included through their holdable attribute when applicable.
+            val battleAttributes = setOf("holdable", "usable-in-battle", "holdable-active", "holdable-passive")
+            val attributeNames = resourceNames("item-attribute").filter { it in battleAttributes }
+            val names = coroutineScope {
+                attributeNames.chunked(6).flatMap { batch ->
+                    batch.map { attributeName -> async {
+                        getJson("https://pokeapi.co/api/v2/item-attribute/$attributeName/")
+                            .getJSONArray("items").let { resources ->
+                                (0 until resources.length()).map { resources.getJSONObject(it).getString("name") }
+                            }
+                    } }.awaitAll().flatten()
+                }
+            }.distinct()
+            val found = ConcurrentHashMap<Int, HeldItemEntry>()
+            coroutineScope {
+                names.chunked(6).forEach { batch ->
+                    batch.map { name -> async {
+                        val json = getJson("https://pokeapi.co/api/v2/item/$name/")
+                        val entry = HeldItemEntry(
+                            id = json.getInt("id"), name = json.getString("name"),
+                            category = json.getJSONObject("category").getString("name"), effect = json.englishEffect(),
+                        )
+                        found[entry.id] = entry
+                        onEntry(entry, found.size, names.size)
+                    } }.awaitAll()
+                }
+            }
+            val ordered = found.values.sortedBy { it.id }
+            writeArray(itemsFile, JSONArray().apply { ordered.forEach { put(it.toJson()) } })
+            ordered
+        }
+
+    private suspend fun <T> refreshNamedCatalog(
+        endpoint: String,
+        destination: File,
+        onEntry: (T, Int, Int) -> Unit,
+        encode: (T) -> JSONObject,
+        decode: (JSONObject) -> T,
+    ): List<T> = withContext(Dispatchers.IO) {
+        root.mkdirs()
+        val names = resourceNames(endpoint)
+        val found = ConcurrentHashMap<Int, T>()
+        coroutineScope {
+            names.chunked(6).forEach { batch ->
+                batch.map { name -> async {
+                    val json = getJson("https://pokeapi.co/api/v2/$endpoint/$name/")
+                    val entry = decode(json)
+                    found[json.getInt("id")] = entry
+                    onEntry(entry, found.size, names.size)
+                } }.awaitAll()
+            }
+        }
+        val ordered = found.entries.sortedBy { it.key }.map { it.value }
+        writeArray(destination, JSONArray().apply { ordered.forEach { put(encode(it)) } })
+        ordered
+    }
+
+    private suspend fun resourceNames(endpoint: String, resultKey: String = "results"): List<String> {
+        val names = mutableListOf<String>()
+        var pageUrl: String? = "https://pokeapi.co/api/v2/$endpoint/?limit=1000&offset=0"
+        while (pageUrl != null) {
+            val page = getJson(pageUrl)
+            val results = page.getJSONArray(resultKey)
+            for (index in 0 until results.length()) names += results.getJSONObject(index).getString("name")
+            pageUrl = page.opt("next")?.takeUnless { it == JSONObject.NULL }
+                ?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+        }
+        return names
+    }
+
+    private suspend fun <T> readArray(file: File, parse: (JSONObject) -> T): List<T> = withContext(Dispatchers.IO) {
+        if (!file.isFile) return@withContext emptyList()
+        try {
+            val data = JSONArray(file.readText())
+            (0 until data.length()).map { parse(data.getJSONObject(it)) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeArray(file: File, data: JSONArray) {
+        val temporary = File(file.parentFile, "${file.name}.tmp")
+        temporary.writeText(data.toString())
+        try {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private fun MoveEntry.toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("type", type); put("damageCategory", damageCategory)
+        put("power", power ?: JSONObject.NULL); put("accuracy", accuracy ?: JSONObject.NULL)
+        put("pp", pp ?: JSONObject.NULL); put("priority", priority); put("effect", effect)
+    }
+
+    private fun AbilityEntry.toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("effect", effect)
+    }
+
+    private fun HeldItemEntry.toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("category", category); put("effect", effect)
+        put("battleRelevant", true)
+    }
+
+    private fun JSONObject.nullableInt(key: String): Int? = opt(key)
+        ?.takeUnless { it == JSONObject.NULL }
+        ?.let { (it as? Number)?.toInt() }
+
+    private fun JSONObject.englishEffect(): String {
+        val entries = optJSONArray("effect_entries") ?: return ""
+        for (index in 0 until entries.length()) {
+            val entry = entries.getJSONObject(index)
+            if (entry.getJSONObject("language").getString("name") == "en") {
+                return entry.optString("effect", "").replace('\u000c', '\n').replace("\\f", "\n")
+            }
+        }
+        return ""
     }
 
     suspend fun refresh(
@@ -84,17 +271,31 @@ class PokemonRepository(context: Context) {
                     (0 until array.length()).map { array.getJSONObject(it).getJSONObject("move").getString("name") }
                 }
                 val safeName = name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val sprites = pokemon.getJSONObject("sprites")
-                val boxUrl = sprites.optionalString("front_default")
-                val battleUrl = sprites.optJSONObject("other")?.optJSONObject("showdown")
-                    ?.optionalString("front_default") ?: boxUrl
-                val boxPath = boxUrl?.let { downloadSprite(it, File(boxDir, "$id-$safeName.png")) }
-                val battlePath = battleUrl?.let { downloadSprite(it, File(battleDir, "$id-$safeName.png")) }
-                found += PokemonSpecies(
+                val blackWhite = pokemon.getJSONObject("sprites").optJSONObject("versions")
+                    ?.optJSONObject("generation-v")?.optJSONObject("black-white")
+                val animatedBlackWhite = blackWhite?.optJSONObject("animated")
+                val boxUrl = blackWhite?.optionalString("front_default")
+                val battleFrontUrl = animatedBlackWhite?.optionalString("front_default")
+                    ?: blackWhite?.optionalString("front_default")
+                val battleBackUrl = animatedBlackWhite?.optionalString("back_default")
+                    ?: blackWhite?.optionalString("back_default")
+                val boxPath = boxUrl?.let {
+                    downloadSprite(it, File(boxDir, "$id-$safeName.png"))
+                        ?: error("Could not download box sprite for $name")
+                }
+                val battleFrontPath = battleFrontUrl?.let {
+                    downloadSprite(it, File(battleDir, "$id-$safeName-front.${it.spriteExtension()}"))
+                        ?: error("Could not download Black and White front sprite for $name")
+                }
+                val battleBackPath = battleBackUrl?.let {
+                    downloadSprite(it, File(battleDir, "$id-$safeName-back.${it.spriteExtension()}"))
+                        ?: error("Could not download Black and White back sprite for $name")
+                }
+                found += attachSpriteUris(PokemonSpecies(
                     id = id,
                     name = speciesJson.getJSONArray("names").let { localized ->
                         (0 until localized.length()).map { localized.getJSONObject(it) }
-                            .firstOrNull { it.getJSONObject("language").getString("name") == "es" }
+                            .firstOrNull { it.getJSONObject("language").getString("name") == "en" }
                             ?.getString("name") ?: speciesJson.getString("name")
                     },
                     types = types,
@@ -103,42 +304,46 @@ class PokemonRepository(context: Context) {
                     possibleGenders = possibleGenders,
                     baseStats = stats,
                     boxSpritePath = boxPath,
-                    battleSpritePath = battlePath,
-                )
+                    battleFrontSpritePath = battleFrontPath,
+                    battleBackSpritePath = battleBackPath,
+                ))
                 onPokemonProcessed(found.last(), index + 1, names.size)
             }
-            val temporaryCatalog = File(root, "species.json.tmp")
-            temporaryCatalog.writeText(encodeCatalog(found).toString())
-            if (catalog.exists() && !catalog.delete()) error("Could not replace the previous catalog")
-            if (!temporaryCatalog.renameTo(catalog)) error("Could not save the downloaded catalog")
+            writeArray(catalog, encodeCatalog(found))
             found
         }
 
-    private fun getJson(url: String): JSONObject {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        connection.setRequestProperty("User-Agent", "EVolve-Android/1.0")
-        return try {
-            val status = connection.responseCode
-            if (status !in 200..299) error("PokeAPI returned HTTP $status")
-            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            connection.disconnect()
+    private suspend fun getJson(url: String): JSONObject = requestLimit.withPermit {
+        withContext(Dispatchers.IO) {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("User-Agent", "EVolve-Android/1.0")
+            try {
+                val status = connection.responseCode
+                if (status !in 200..299) error("PokeAPI returned HTTP $status for $url")
+                JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
-    private fun downloadSprite(url: String, destination: File): String? = try {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        try {
-            if (connection.responseCode in 200..299) {
-                connection.inputStream.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
-                "pokemon_catalog/sprites/${destination.parentFile!!.name}/${destination.name}"
-            } else null
-        } finally {
-            connection.disconnect()
+    private suspend fun downloadSprite(url: String, destination: File): String? = try {
+        requestLimit.withPermit {
+            withContext(Dispatchers.IO) {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                try {
+                    if (connection.responseCode in 200..299) {
+                        connection.inputStream.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+                        "pokemon_catalog/sprites/${destination.parentFile!!.name}/${destination.name}"
+                    } else null
+                } finally {
+                    connection.disconnect()
+                }
+            }
         }
     } catch (_: Exception) {
         null // Missing optional artwork does not invalidate otherwise complete species data.
@@ -155,7 +360,8 @@ class PokemonRepository(context: Context) {
                 put("generosPosibles", JSONArray(item.possibleGenders))
                 put("estadisticasBase", JSONObject(item.baseStats))
                 put("spriteCaja", item.boxSpritePath ?: JSONObject.NULL)
-                put("spriteCombate", item.battleSpritePath ?: JSONObject.NULL)
+                put("spriteCombateFrontal", item.battleFrontSpritePath ?: JSONObject.NULL)
+                put("spriteCombateTrasero", item.battleBackSpritePath ?: JSONObject.NULL)
             })
         }
     }
@@ -174,10 +380,19 @@ class PokemonRepository(context: Context) {
                     ?.map(::genderLabelInEnglish).orEmpty(),
                 baseStats = stats.keys().asSequence().associateWith { stats.getInt(it) },
                 boxSpritePath = item.optString("spriteCaja").takeIf { it.isNotBlank() && it != "null" },
-                battleSpritePath = item.optString("spriteCombate").takeIf { it.isNotBlank() && it != "null" },
+                battleFrontSpritePath = item.optString("spriteCombateFrontal").takeIf { it.isNotBlank() && it != "null" },
+                battleBackSpritePath = item.optString("spriteCombateTrasero").takeIf { it.isNotBlank() && it != "null" },
             )
         }
     }
+
+    private fun attachSpriteUris(species: PokemonSpecies) = species.copy(
+        boxSpriteUri = species.boxSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
+        battleFrontSpriteUri = species.battleFrontSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
+        battleBackSpriteUri = species.battleBackSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
+    )
+
+    private fun String.spriteExtension(): String = substringAfterLast('.', "png").substringBefore('?')
 
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 

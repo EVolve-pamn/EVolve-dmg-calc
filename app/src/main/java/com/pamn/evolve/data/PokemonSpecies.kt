@@ -10,6 +10,11 @@ data class PokemonSpecies(
     val baseStats: Map<String, Int>,
     /** Relative paths within the app's files directory. */
     val boxSpritePath: String?,
-    val battleSpritePath: String?,
+    val battleFrontSpritePath: String?,
+    val battleBackSpritePath: String?,
+    /** Runtime-only URIs for Coil; relative paths above are what the catalog persists. */
+    val boxSpriteUri: String? = null,
+    val battleFrontSpriteUri: String? = null,
+    val battleBackSpriteUri: String? = null,
 )
 
