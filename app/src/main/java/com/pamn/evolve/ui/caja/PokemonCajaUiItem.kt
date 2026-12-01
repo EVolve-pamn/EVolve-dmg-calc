@@ -7,6 +7,11 @@ data class PokemonTipo(
     val color: Color
 )
 
+data class MovimientoUi(
+    val nombre: String,
+    val colorTipo: Color
+)
+
 data class PokemonCajaUiItem(
     val id: Int,
     val numeroPokedex: String, // formateado como #0445
@@ -18,7 +23,9 @@ data class PokemonCajaUiItem(
     val naturaleza: String,
     val notaStat: String,
     val spriteUrl: String,
-    val item: String? = null
+    val item: String? = null,
+    val apodo: String = nombre,
+    val movimientos: List<MovimientoUi> = emptyList()
 )
 
 data class CajaUiState(

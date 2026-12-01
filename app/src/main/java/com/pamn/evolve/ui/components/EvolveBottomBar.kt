@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.caja
+package com.pamn.evolve.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height

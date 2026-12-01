@@ -29,286 +29,275 @@ import java.util.Locale
 @Composable
 fun MiCajaScreen(
     modifier: Modifier = Modifier,
-    viewModel: CajaViewModel = viewModel()
+    viewModel: CajaViewModel = viewModel(),
+    onEditarClick: (PokemonCajaUiItem) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var selectedTab by remember { mutableIntStateOf(0) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF5F5F7),
-        bottomBar = {
-            EvolveBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it }
-            )
-        }
-    ) { innerPadding ->
-        Box(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F5F7))
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(horizontal = 16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-            ) {
-                // Cabecera superior
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Mi caja",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF18181B)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+            // Cabecera superior
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Mi caja",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF18181B)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
 
-                // Tarjeta superior: Pokémon Seleccionado
-                uiState.pokemonSeleccionado?.let { selected ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF18181B))
+            // Tarjeta superior: Pokémon Seleccionado
+            uiState.pokemonSeleccionado?.let { selected ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF18181B))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp)
+                        // Fila superior de la tarjeta
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Fila superior de la tarjeta
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Text(
+                                text = "POKÉMON SELECCIONADO",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFA1A1AA),
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                text = selected.numeroPokedex,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFA1A1AA)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Contenido principal de la tarjeta
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Recuadro cuadrado con imagen
+                            Box(
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF27272A)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "POKÉMON SELECCIONADO",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFA1A1AA),
-                                    letterSpacing = 1.sp
-                                )
-                                Text(
-                                    text = selected.numeroPokedex,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFA1A1AA)
+                                AsyncImage(
+                                    model = selected.spriteUrl,
+                                    contentDescription = selected.nombre,
+                                    modifier = Modifier.size(80.dp)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
 
-                            // Contenido principal de la tarjeta
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                            // Información del Pokémon
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                // Recuadro cuadrado con imagen
-                                Box(
-                                    modifier = Modifier
-                                        .size(96.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF27272A)),
-                                    contentAlignment = Alignment.Center
+                                Text(
+                                    text = if (selected.apodo.isNotBlank()) selected.apodo else selected.nombre,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Nv. ${selected.nivel} · ${selected.genero}",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFFA1A1AA)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // Chips de tipos
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    AsyncImage(
-                                        model = selected.spriteUrl,
-                                        contentDescription = selected.nombre,
-                                        modifier = Modifier.size(80.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(16.dp))
-
-                                // Información del Pokémon
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = selected.nombre,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "Nv. ${selected.nivel} · ${selected.genero}",
-                                        fontSize = 13.sp,
-                                        color = Color(0xFFA1A1AA)
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    // Chips de tipos
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        selected.tipos.forEach { tipo ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(tipo.color)
-                                                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = tipo.nombre,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.White
-                                                )
-                                            }
+                                    selected.tipos.forEach { tipo ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(tipo.color)
+                                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = tipo.nombre,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
                                         }
                                     }
                                 }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                            // Detalles adicionales (Habilidad, Naturaleza, Stat / Item)
-                            Text(
-                                text = selected.habilidad,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            val detailsText = buildString {
-                                append("${selected.naturaleza} · ${selected.notaStat}")
-                                if (!selected.item.isNullOrBlank()) {
-                                    append(" · ${selected.item}")
-                                }
+                        // Detalles adicionales (Habilidad, Naturaleza, Stat / Item)
+                        Text(
+                            text = selected.habilidad,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val detailsText = buildString {
+                            append("${selected.naturaleza} · ${selected.notaStat}")
+                            if (!selected.item.isNullOrBlank()) {
+                                append(" · ${selected.item}")
                             }
+                        }
+                        Text(
+                            text = detailsText,
+                            fontSize = 12.sp,
+                            color = Color(0xFFA1A1AA)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Fila inferior de la tarjeta (Contador y Botón Editar)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val selectedIndex = uiState.pokemonList.indexOfFirst { it.id == selected.id }
+                            val counterFormatted = if (selectedIndex >= 0) {
+                                String.format(Locale.US, "%02d / %02d", selectedIndex + 1, uiState.contador)
+                            } else {
+                                String.format(Locale.US, "01 / %02d", uiState.contador)
+                            }
+
                             Text(
-                                text = detailsText,
-                                fontSize = 12.sp,
+                                text = counterFormatted,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = Color(0xFFA1A1AA)
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Fila inferior de la tarjeta (Contador y Botón Editar)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Button(
+                                onClick = { onEditarClick(selected) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                             ) {
-                                val selectedIndex = uiState.pokemonList.indexOfFirst { it.id == selected.id }
-                                val counterFormatted = if (selectedIndex >= 0) {
-                                    String.format(Locale.US, "%02d / %02d", selectedIndex + 1, uiState.contador)
-                                } else {
-                                    String.format(Locale.US, "01 / %02d", uiState.contador)
-                                }
-
+                                EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = counterFormatted,
+                                    text = "Editar",
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFFA1A1AA)
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
-
-                                Button(
-                                    onClick = { /* Acción editar */ },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                                ) {
-                                    EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Editar",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
                             }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Cabecera sección inferior: "Tus Pokémon"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Tus Pokémon",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF18181B)
-                    )
-                    Text(
-                        text = "${uiState.contador} Pokémon · Sin límite",
-                        fontSize = 13.sp,
-                        color = Color(0xFF71717A)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Rejilla inferior (LazyVerticalGrid)
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 88.dp)
-                ) {
-                    items(uiState.pokemonList, key = { it.id }) { item ->
-                        val isSelected = item.id == uiState.pokemonSeleccionado?.id
-                        Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSelected) Color(0xFF09090B) else Color.White)
-                                .clickable { viewModel.seleccionarPokemon(item.id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AsyncImage(
-                                model = item.spriteUrl,
-                                contentDescription = item.nombre,
-                                modifier = Modifier.size(44.dp)
-                            )
                         }
                     }
                 }
             }
 
-            // Acción flotante: Botón píldora naranja "+ Añadir Pokémon"
-            Box(
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Cabecera sección inferior: "Tus Pokémon"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tus Pokémon",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF18181B)
+                )
+                Text(
+                    text = "${uiState.contador} Pokémon · Sin límite",
+                    fontSize = 13.sp,
+                    color = Color(0xFF71717A)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Rejilla inferior (LazyVerticalGrid)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(5),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 24.dp),
-                contentAlignment = Alignment.Center
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 96.dp)
             ) {
-                Button(
-                    onClick = { /* Acción añadir */ },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .shadow(8.dp, RoundedCornerShape(24.dp)),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                ) {
-                    PlusIcon(modifier = Modifier.size(20.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Añadir Pokémon",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                items(uiState.pokemonList, key = { it.id }) { item ->
+                    val isSelected = item.id == uiState.pokemonSeleccionado?.id
+                    Box(
+                        modifier = Modifier
+                            .aspectRatio(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) Color(0xFF09090B) else Color.White)
+                            .clickable { viewModel.seleccionarPokemon(item.id) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = item.spriteUrl,
+                            contentDescription = item.nombre,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
                 }
+            }
+        }
+
+        // Acción flotante: Botón píldora naranja "+ Añadir Pokémon"
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Button(
+                onClick = { /* Acción añadir */ },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .shadow(8.dp, RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+            ) {
+                PlusIcon(modifier = Modifier.size(20.dp), tint = Color.White)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Añadir Pokémon",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
             }
         }
     }
