@@ -127,7 +127,7 @@ private fun SpeciesRow(pokemon: PokemonSpecies) {
             Text("#${pokemon.id} ${pokemon.name}", style = MaterialTheme.typography.titleMedium)
             pokemon.boxSpriteUri?.let { spriteUri ->
                 AsyncImage(
-                    model = spriteUri, contentDescription = "${pokemon.name} animated fifth-generation icon",
+                    model = spriteUri, contentDescription = "${pokemon.name} seventh-generation box icon",
                     modifier = Modifier.size(48.dp),
                 )
             }

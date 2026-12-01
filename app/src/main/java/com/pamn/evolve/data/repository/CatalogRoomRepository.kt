@@ -54,7 +54,8 @@ class CatalogRoomRepository(
         val complete = catalogDao.speciesCount() > 0 && catalogDao.moveCount() > 0 &&
             catalogDao.abilityCount() > 0 && catalogDao.itemCount() > 0 && catalogDao.natureCount() > 0
         val expired = sync == null || sync.dataVersion != DATA_VERSION || now - sync.syncedAtMillis >= TTL_MILLIS
-        if (complete && !expired) return@withContext
+        val refreshSpecies = apiRepository.needsPokemonCatalogRefresh()
+        if (complete && !expired && !refreshSpecies) return@withContext
 
         // A missing database is seeded from the downloaded JSON files first. API calls are only
         // needed for missing local catalogs or when an existing Room catalog has expired.
@@ -66,7 +67,7 @@ class CatalogRoomRepository(
         val cachedAbilities = if (forceApiRefresh) emptyList() else apiRepository.loadAbilities()
         val cachedItems = if (forceApiRefresh) emptyList() else apiRepository.loadHeldItems()
         val cachedNatures = if (forceApiRefresh) emptyList() else apiRepository.loadNatures()
-        val refreshSpecies = forceApiRefresh || cachedSpecies.isEmpty() || apiRepository.needsPokemonCatalogRefresh()
+        val shouldRefreshSpecies = forceApiRefresh || cachedSpecies.isEmpty() || refreshSpecies
         val progressByCatalog = mutableMapOf<String, Pair<Int, Int>>()
         fun reportProgress(catalog: String, completed: Int, total: Int) {
             val aggregate = synchronized(progressByCatalog) {
@@ -79,7 +80,7 @@ class CatalogRoomRepository(
             onProgress(aggregate.first, aggregate.second)
         }
         val loaded = coroutineScope {
-            val speciesTask = async { if (refreshSpecies) apiRepository.refresh { _, done, total -> reportProgress("species", done, total) } else cachedSpecies }
+            val speciesTask = async { if (shouldRefreshSpecies) apiRepository.refresh { _, done, total -> reportProgress("species", done, total) } else cachedSpecies }
             val movesTask = async { if (forceApiRefresh || cachedMoves.isEmpty()) apiRepository.refreshMoves { _, done, total -> reportProgress("moves", done, total) } else cachedMoves }
             val abilitiesTask = async { if (forceApiRefresh || cachedAbilities.isEmpty()) apiRepository.refreshAbilities { _, done, total -> reportProgress("abilities", done, total) } else cachedAbilities }
             val itemsTask = async { if (forceApiRefresh || cachedItems.isEmpty()) apiRepository.refreshHeldItems { _, done, total -> reportProgress("items", done, total) } else cachedItems }
