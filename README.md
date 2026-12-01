@@ -35,23 +35,30 @@ classDiagram
         Rock
         Steel
         Water
+        Shadow
+        Stellar
+        Unknown
     }
 
     class Move {
         - **int** id
         - **str** name
+        - **int** PP
         - **int** basePower
         - **int** accuracy
+        - **int** priority
+        - **str** effect
         - **str**[] flags
     }
 
     class Ability {
         - **int** id
         - **str** name
+        - **str** effect
     }
 
     class Nature {
-        - **int** id
+        - **int<** id
         - **str** name
     }
 
@@ -70,11 +77,22 @@ classDiagram
         - **int** spd
         - **int** spe
     }
+    class StatKey {
+        <<enum>>
+        hp
+        atk
+        def
+        spa
+        spd
+        spe
+    }
 
     class Item {
         - **int** id
         - **str** name
-        - **str**[] flags
+        - **str** category
+        - **str** effect
+        - **str**[] attributes
     }
 
     class Team {
@@ -109,7 +127,8 @@ classDiagram
     Move --> "1" Type
     Move --> "1" Category
 
-    Nature --> Stats : stat changes
+    Nature --> StatKey : increased stat
+    Nature --> StatKey : decreased stat
 
     Team o-- "1..6" Pokemon
     
