@@ -58,7 +58,7 @@ classDiagram
     }
 
     class Nature {
-        - **int<** id
+        - **int** id
         - **str** name
     }
 
