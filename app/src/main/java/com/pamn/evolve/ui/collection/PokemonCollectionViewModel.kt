@@ -7,6 +7,7 @@ import com.pamn.evolve.data.PokemonSpecies
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CollectionState(
@@ -26,9 +27,9 @@ class PokemonCollectionViewModel(private val repository: PokemonRepository) : Vi
             try {
                 val cached = repository.loadCached()
                 _state.value = CollectionState(species = cached, loading = false)
-                if (cached.isEmpty()) refresh()
+                if (cached.isEmpty() || repository.needsGenderDataRefresh()) refresh()
             } catch (exception: Exception) {
-                _state.value = CollectionState(loading = false, error = exception.message ?: "No se pudo leer el catálogo local")
+                _state.value = CollectionState(loading = false, error = exception.message ?: "Could not read the local catalog")
             }
         }
     }
@@ -38,14 +39,23 @@ class PokemonCollectionViewModel(private val repository: PokemonRepository) : Vi
         _state.value = _state.value.copy(loading = true, completed = 0, total = 0, error = null)
         viewModelScope.launch {
             try {
-                val species = repository.refresh { completed, total ->
-                    _state.value = _state.value.copy(completed = completed, total = total)
+                val species = repository.refresh { processedPokemon, completed, total ->
+                    _state.update { current ->
+                        val updatedSpecies = (current.species
+                            .filterNot { it.id == processedPokemon.id } + processedPokemon)
+                            .sortedBy { it.id }
+                        current.copy(
+                            species = updatedSpecies,
+                            completed = completed,
+                            total = total,
+                        )
+                    }
                 }
                 _state.value = CollectionState(species = species, loading = false)
             } catch (exception: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
-                    error = exception.message ?: "Error de red; comprueba la conexión e inténtalo de nuevo.",
+                    error = exception.message ?: "Network error. Check your connection and try again.",
                 )
             }
         }

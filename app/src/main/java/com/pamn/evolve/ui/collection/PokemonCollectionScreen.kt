@@ -26,23 +26,23 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Text("Colección Pokémon", style = MaterialTheme.typography.headlineMedium)
-            Text("${state.species.size} especies guardadas", modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text("Pokémon Collection", style = MaterialTheme.typography.headlineMedium)
+            Text("${state.species.size} species saved", modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             if (state.loading) {
                 if (state.total == 0) CircularProgressIndicator()
                 else LinearProgressIndicator(
                     progress = { state.completed.toFloat() / state.total.coerceAtLeast(1) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(if (state.total == 0) "Consultando PokeAPI…" else "Descargando ${state.completed} de ${state.total}")
+                Text(if (state.total == 0) "Connecting to PokéAPI…" else "Downloading ${state.completed} of ${state.total}")
             }
             state.error?.let { message ->
                 Text("Error: $message", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
-                if (state.species.isEmpty()) Text("No hay catálogo local disponible. Conéctate a internet y vuelve a intentarlo.")
+                if (state.species.isEmpty()) Text("No local catalog is available. Connect to the internet and try again.")
             }
-            if (!state.loading) Button(onClick = viewModel::refresh) { Text("Actualizar catálogo") }
+            if (!state.loading) Button(onClick = viewModel::refresh) { Text("Update catalog") }
             if (state.species.isEmpty() && !state.loading && state.error == null) {
-                Text("Todavía no hay especies guardadas. Se cargarán al iniciar la app.", modifier = Modifier.padding(top = 12.dp))
+                Text("No species are saved yet. They will be loaded when the app starts.", modifier = Modifier.padding(top = 12.dp))
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
                 items(state.species, key = PokemonSpecies::id) { pokemon -> SpeciesRow(pokemon) }
@@ -57,8 +57,9 @@ private fun SpeciesRow(pokemon: PokemonSpecies) {
         Row {
             Text("#${pokemon.id} ${pokemon.name}", style = MaterialTheme.typography.titleMedium)
         }
-        Text("Tipos: ${pokemon.types.joinToString().ifEmpty { "—" }}")
-        Text("Habilidades: ${pokemon.abilities.joinToString().ifEmpty { "—" }}")
-        Text("Movimientos: ${pokemon.moves.size} · Estadísticas base: ${pokemon.baseStats.size}")
+        Text("Types: ${pokemon.types.joinToString().ifEmpty { "—" }}")
+        Text("Abilities: ${pokemon.abilities.joinToString().ifEmpty { "—" }}")
+        Text("Possible genders: ${pokemon.possibleGenders.joinToString().ifEmpty { "—" }}")
+        Text("Moves: ${pokemon.moves.size} · Base stats: ${pokemon.baseStats.size}")
     }
 }

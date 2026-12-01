@@ -21,7 +21,15 @@ class PokemonRepository(context: Context) {
         decodeCatalog(catalog.readText())
     }
 
-    suspend fun refresh(onProgress: (completed: Int, total: Int) -> Unit): List<PokemonSpecies> =
+    suspend fun needsGenderDataRefresh(): Boolean = withContext(Dispatchers.IO) {
+        if (!catalog.exists()) return@withContext true
+        val saved = JSONArray(catalog.readText())
+        saved.length() == 0 || !saved.getJSONObject(0).has("generosPosibles")
+    }
+
+    suspend fun refresh(
+        onPokemonProcessed: (pokemon: PokemonSpecies, completed: Int, total: Int) -> Unit,
+    ): List<PokemonSpecies> =
         withContext(Dispatchers.IO) {
             root.mkdirs()
             boxDir.mkdirs()
@@ -45,6 +53,13 @@ class PokemonRepository(context: Context) {
             names.forEachIndexed { index, name ->
                 val speciesJson = getJson("https://pokeapi.co/api/v2/pokemon-species/$name/")
                 val id = speciesJson.getInt("id")
+                val genderRate = speciesJson.getInt("gender_rate")
+                val possibleGenders = when (genderRate) {
+                    -1 -> listOf("Genderless")
+                    0 -> listOf("Male")
+                    8 -> listOf("Female")
+                    else -> listOf("Male", "Female")
+                }
                 val defaultVariety = speciesJson.getJSONArray("varieties").let { varieties ->
                     (0 until varieties.length()).map { varieties.getJSONObject(it) }
                         .firstOrNull { it.getBoolean("is_default") }
@@ -85,16 +100,17 @@ class PokemonRepository(context: Context) {
                     types = types,
                     moves = moves,
                     abilities = abilities,
+                    possibleGenders = possibleGenders,
                     baseStats = stats,
                     boxSpritePath = boxPath,
                     battleSpritePath = battlePath,
                 )
-                onProgress(index + 1, names.size)
+                onPokemonProcessed(found.last(), index + 1, names.size)
             }
             val temporaryCatalog = File(root, "species.json.tmp")
             temporaryCatalog.writeText(encodeCatalog(found).toString())
-            if (catalog.exists() && !catalog.delete()) error("No se pudo sustituir el catálogo anterior")
-            if (!temporaryCatalog.renameTo(catalog)) error("No se pudo guardar el catálogo descargado")
+            if (catalog.exists() && !catalog.delete()) error("Could not replace the previous catalog")
+            if (!temporaryCatalog.renameTo(catalog)) error("Could not save the downloaded catalog")
             found
         }
 
@@ -105,7 +121,7 @@ class PokemonRepository(context: Context) {
         connection.setRequestProperty("User-Agent", "EVolve-Android/1.0")
         return try {
             val status = connection.responseCode
-            if (status !in 200..299) error("PokeAPI respondió HTTP $status")
+            if (status !in 200..299) error("PokeAPI returned HTTP $status")
             JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         } finally {
             connection.disconnect()
@@ -136,6 +152,7 @@ class PokemonRepository(context: Context) {
                 put("tipos", JSONArray(item.types))
                 put("movimientos", JSONArray(item.moves))
                 put("habilidades", JSONArray(item.abilities))
+                put("generosPosibles", JSONArray(item.possibleGenders))
                 put("estadisticasBase", JSONObject(item.baseStats))
                 put("spriteCaja", item.boxSpritePath ?: JSONObject.NULL)
                 put("spriteCombate", item.battleSpritePath ?: JSONObject.NULL)
@@ -153,6 +170,8 @@ class PokemonRepository(context: Context) {
                 types = item.getJSONArray("tipos").strings(),
                 moves = item.getJSONArray("movimientos").strings(),
                 abilities = item.getJSONArray("habilidades").strings(),
+                possibleGenders = item.optJSONArray("generosPosibles")?.strings()
+                    ?.map(::genderLabelInEnglish).orEmpty(),
                 baseStats = stats.keys().asSequence().associateWith { stats.getInt(it) },
                 boxSpritePath = item.optString("spriteCaja").takeIf { it.isNotBlank() && it != "null" },
                 battleSpritePath = item.optString("spriteCombate").takeIf { it.isNotBlank() && it != "null" },
@@ -166,4 +185,11 @@ class PokemonRepository(context: Context) {
         ?.takeUnless { it == JSONObject.NULL }
         ?.toString()
         ?.takeIf { it.isNotBlank() && it != "null" }
+
+    private fun genderLabelInEnglish(label: String): String = when (label.lowercase()) {
+        "macho", "male" -> "Male"
+        "hembra", "female" -> "Female"
+        "sin género", "genderless" -> "Genderless"
+        else -> label
+    }
 }

@@ -6,6 +6,7 @@ data class PokemonSpecies(
     val types: List<String>,
     val moves: List<String>,
     val abilities: List<String>,
+    val possibleGenders: List<String>,
     val baseStats: Map<String, Int>,
     /** Relative paths within the app's files directory. */
     val boxSpritePath: String?,
