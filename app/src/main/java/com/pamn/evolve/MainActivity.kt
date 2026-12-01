@@ -17,9 +17,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val repository = PokemonRepository(applicationContext)
         setContent {
             EVolveTheme {
-                val repository = PokemonRepository(applicationContext)
                 val owner = checkNotNull(LocalViewModelStoreOwner.current)
                 val collectionViewModel: PokemonCollectionViewModel = viewModel(
                     viewModelStoreOwner = owner,
