@@ -111,7 +111,7 @@ private fun CatalogStatus(progress: CatalogProgress, onRefresh: () -> Unit) {
             )
             Text(if (progress.total == 0) "Connecting to PokéAPI…" else "Downloaded ${progress.completed} of ${progress.total}")
         } else {
-            Button(onClick = onRefresh) { Text("Refresh ${progress.error?.let { "retry" } ?: "catalog"}") }
+            Button(onClick = onRefresh) { Text(if (progress.error == null) "Check for updates" else "Retry sync") }
         }
         progress.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error) }
         if (progress.error != null && progress.completed == 0) {

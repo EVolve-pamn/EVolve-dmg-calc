@@ -1,0 +1,93 @@
+package com.pamn.evolve.data.local.user.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.pamn.evolve.data.local.user.entity.PokeBoxEntity
+import com.pamn.evolve.data.local.user.entity.PokeBoxPokemonCrossRef
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
+import com.pamn.evolve.data.local.user.entity.PokemonMoveCrossRef
+import com.pamn.evolve.data.local.user.entity.TeamEntity
+import com.pamn.evolve.data.local.user.entity.TeamPokemonCrossRef
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface UserDataDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertPokemon(pokemon: PokemonEntity): Long
+    @Update suspend fun updatePokemon(pokemon: PokemonEntity): Int
+    @Delete suspend fun deletePokemon(pokemon: PokemonEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun savePokemonMoves(moves: List<PokemonMoveCrossRef>)
+    @Query("DELETE FROM pokemon_moves WHERE pokemonId = :pokemonId") suspend fun clearPokemonMoves(pokemonId: Int)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertTeam(team: TeamEntity): Long
+    @Delete suspend fun deleteTeam(team: TeamEntity)
+    @Query("SELECT * FROM teams ORDER BY name") fun observeTeams(): Flow<List<TeamEntity>>
+    @Transaction
+    @Query("SELECT * FROM teams ORDER BY name")
+    fun observeTeamsWithPokemon(): Flow<List<TeamWithPokemon>>
+    @Query("SELECT COUNT(*) FROM team_pokemon WHERE teamId = :teamId") suspend fun teamPokemonCount(teamId: Int): Int
+    @Query("SELECT EXISTS(SELECT 1 FROM team_pokemon WHERE teamId = :teamId AND pokemonId = :pokemonId)")
+    suspend fun isPokemonInTeam(teamId: Int, pokemonId: Int): Boolean
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveTeamPokemon(refs: List<TeamPokemonCrossRef>)
+    @Query("DELETE FROM team_pokemon WHERE teamId = :teamId") suspend fun clearTeam(teamId: Int)
+    @Query("DELETE FROM team_pokemon WHERE teamId = :teamId AND pokemonId = :pokemonId")
+    suspend fun removePokemonFromTeam(teamId: Int, pokemonId: Int)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ensurePokeBox(box: PokeBoxEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun addPokemonToBox(ref: PokeBoxPokemonCrossRef)
+    @Delete suspend fun removePokemonFromBox(ref: PokeBoxPokemonCrossRef)
+    @Query("DELETE FROM poke_box_pokemon WHERE boxId = 1 AND pokemonId = :pokemonId")
+    suspend fun removePokemonFromBox(pokemonId: Int)
+    @Query("SELECT * FROM poke_box WHERE id = 1") suspend fun getPokeBox(): PokeBoxEntity?
+    @Transaction
+    @Query("SELECT * FROM poke_box WHERE id = 1")
+    fun observePokeBox(): Flow<PokeBoxWithPokemon?>
+    @Query("SELECT * FROM poke_box_pokemon WHERE boxId = 1 ORDER BY position")
+    fun observePokeBoxEntries(): Flow<List<PokeBoxPokemonCrossRef>>
+
+    @Query("SELECT * FROM pokemon WHERE id = :id LIMIT 1") suspend fun getPokemon(id: Int): PokemonEntity?
+    @Transaction
+    @Query("SELECT * FROM pokemon WHERE id = :id LIMIT 1")
+    suspend fun getPokemonWithRelations(id: Int): PokemonWithRelations?
+
+    @Query("SELECT moveId FROM species_moves WHERE speciesId = :speciesId") suspend fun learnset(speciesId: Int): List<Int>
+    @Query("SELECT abilityId FROM species_abilities WHERE speciesId = :speciesId") suspend fun possibleAbilities(speciesId: Int): List<Int>
+    @Query("SELECT gender FROM species_genders WHERE speciesId = :speciesId") suspend fun possibleGenders(speciesId: Int): List<String>
+
+    @Transaction
+    suspend fun savePokemonWithMoves(pokemon: PokemonEntity, moveIds: List<Int>): Int {
+        val pokemonId = if (pokemon.id == 0) insertPokemon(pokemon).toInt() else {
+            check(updatePokemon(pokemon) == 1) { "Pokémon was not found" }
+            pokemon.id
+        }
+        clearPokemonMoves(pokemonId)
+        if (moveIds.isNotEmpty()) savePokemonMoves(moveIds.mapIndexed { slot, moveId -> PokemonMoveCrossRef(pokemonId, moveId, slot) })
+        return pokemonId
+    }
+
+    @Transaction
+    suspend fun addPokemonToTeam(teamId: Int, pokemonId: Int): Boolean {
+        if (isPokemonInTeam(teamId, pokemonId)) return false
+        if (teamPokemonCount(teamId) >= 6) return false
+        val slot = nextTeamSlot(teamId)
+        saveTeamPokemon(listOf(TeamPokemonCrossRef(teamId, pokemonId, slot)))
+        return true
+    }
+
+    @Query("SELECT COALESCE(MAX(slot), -1) + 1 FROM team_pokemon WHERE teamId = :teamId")
+    suspend fun nextTeamSlot(teamId: Int): Int
+
+    @Transaction
+    suspend fun addPokemonToPokeBox(pokemonId: Int) {
+        ensurePokeBox(PokeBoxEntity())
+        val position = nextBoxPosition()
+        addPokemonToBox(PokeBoxPokemonCrossRef(pokemonId = pokemonId, position = position))
+    }
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM poke_box_pokemon WHERE boxId = 1")
+    suspend fun nextBoxPosition(): Int
+}

@@ -29,7 +29,11 @@ class PokemonRepository(context: Context) {
     private val movesFile = File(root, "moves.json")
     private val abilitiesFile = File(root, "abilities.json")
     private val itemsFile = File(root, "held_items.json")
+    private val naturesFile = File(root, "natures.json")
     private val requestLimit = Semaphore(6)
+
+    fun localSpriteUri(relativePath: String?): String? = relativePath
+        ?.let { Uri.fromFile(File(contextFilesDir, it)).toString() }
 
     suspend fun loadCached(): List<PokemonSpecies> = withContext(Dispatchers.IO) {
         if (!catalog.exists()) return@withContext emptyList()
@@ -48,10 +52,26 @@ class PokemonRepository(context: Context) {
             !saved.getJSONObject(0).has("spriteCombateTrasero")
     }
 
-    suspend fun loadMoves(): List<MoveEntry> = readArray(movesFile) { json ->
-        MoveEntry(json.getInt("id"), json.getString("name"), json.getString("type"),
-            json.getString("damageCategory"), json.nullableInt("power"), json.nullableInt("accuracy"),
-            json.nullableInt("pp"), json.getInt("priority"), json.getString("effect"))
+    suspend fun haveFreshLocalCatalogs(maxAgeMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean =
+        withContext(Dispatchers.IO) {
+            listOf(catalog, movesFile, abilitiesFile, itemsFile).all { file ->
+                file.isFile && nowMillis - file.lastModified() in 0 until maxAgeMillis
+            }
+        }
+
+    suspend fun loadMoves(): List<MoveEntry> = withContext(Dispatchers.IO) {
+        if (!movesFile.isFile) return@withContext emptyList()
+        try {
+            val array = JSONArray(movesFile.readText())
+            (0 until array.length()).map { index ->
+                val json = array.getJSONObject(index)
+                MoveEntry(json.getInt("id"), json.getString("name"), json.getString("type"),
+                    json.getString("damageCategory"), json.nullableInt("power"), json.nullableInt("accuracy"),
+                    json.nullableInt("pp"), json.getInt("priority"), json.optString("effect", ""), json.optJSONArray("flags").stringsOrEmpty())
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     suspend fun loadAbilities(): List<AbilityEntry> = readArray(abilitiesFile) { json ->
@@ -62,16 +82,25 @@ class PokemonRepository(context: Context) {
         if (!itemsFile.isFile) return@withContext emptyList()
         try {
             val array = JSONArray(itemsFile.readText())
-            if ((0 until array.length()).any { !array.getJSONObject(it).optBoolean("battleRelevant", false) }) {
+            if ((0 until array.length()).any {
+                    val json = array.getJSONObject(it)
+                    !json.optBoolean("battleRelevant", false) ||
+                        json.optInt("battleDataVersion", 0) != BATTLE_ITEM_DATA_VERSION
+                }) {
                 return@withContext emptyList()
             }
             (0 until array.length()).map { index ->
                 val json = array.getJSONObject(index)
-                HeldItemEntry(json.getInt("id"), json.getString("name"), json.getString("category"), json.getString("effect"))
+                HeldItemEntry(json.getInt("id"), json.getString("name"), json.getString("category"), json.optString("effect", ""),
+                    (json.optJSONArray("attributes") ?: json.optJSONArray("flags")).stringsOrEmpty())
             }
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    suspend fun loadNatures(): List<NatureEntry> = readArray(naturesFile) { json ->
+        NatureEntry(json.getInt("id"), json.getString("name"), json.nullableString("increasedStat"), json.nullableString("decreasedStat"))
     }
 
     suspend fun refreshMoves(onEntry: (MoveEntry, Int, Int) -> Unit): List<MoveEntry> =
@@ -82,12 +111,29 @@ class PokemonRepository(context: Context) {
                 damageCategory = json.getJSONObject("damage_class").getString("name"),
                 power = json.nullableInt("power"), accuracy = json.nullableInt("accuracy"),
                 pp = json.nullableInt("pp"), priority = json.getInt("priority"), effect = json.englishEffect(),
+                flags = json.optJSONArray("flags")?.let { flags ->
+                    (0 until flags.length()).map { flags.getJSONObject(it).getString("name") }
+                }.orEmpty(),
             )
         }
 
     suspend fun refreshAbilities(onEntry: (AbilityEntry, Int, Int) -> Unit): List<AbilityEntry> =
         refreshNamedCatalog("ability", abilitiesFile, onEntry, { it.toJson() }) { json ->
             AbilityEntry(json.getInt("id"), json.getString("name"), json.englishEffect())
+        }
+
+    suspend fun refreshNatures(onEntry: (NatureEntry, Int, Int) -> Unit): List<NatureEntry> =
+        refreshNamedCatalog("nature", naturesFile, onEntry, { it.toJson() }) { json ->
+            val englishName = json.optJSONArray("names")?.let { names ->
+                (0 until names.length()).map { names.getJSONObject(it) }
+                    .firstOrNull { it.getJSONObject("language").getString("name") == "en" }
+                    ?.getString("name")
+            } ?: json.getString("name")
+            NatureEntry(
+                json.getInt("id"), englishName,
+                json.optJSONObject("increased_stat")?.getString("name"),
+                json.optJSONObject("decreased_stat")?.getString("name"),
+            )
         }
 
     suspend fun refreshHeldItems(onEntry: (HeldItemEntry, Int, Int) -> Unit): List<HeldItemEntry> =
@@ -115,6 +161,10 @@ class PokemonRepository(context: Context) {
                         val entry = HeldItemEntry(
                             id = json.getInt("id"), name = json.getString("name"),
                             category = json.getJSONObject("category").getString("name"), effect = json.englishEffect(),
+                            attributes = json.optJSONArray("attributes").let { attributes ->
+                                if (attributes == null) emptyList() else
+                                (0 until attributes.length()).map { attributes.getJSONObject(it).getString("name") }
+                            },
                         )
                         found[entry.id] = entry
                         onEntry(entry, found.size, names.size)
@@ -187,7 +237,7 @@ class PokemonRepository(context: Context) {
     private fun MoveEntry.toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("type", type); put("damageCategory", damageCategory)
         put("power", power ?: JSONObject.NULL); put("accuracy", accuracy ?: JSONObject.NULL)
-        put("pp", pp ?: JSONObject.NULL); put("priority", priority); put("effect", effect)
+        put("pp", pp ?: JSONObject.NULL); put("priority", priority); put("effect", effect); put("flags", JSONArray(flags))
     }
 
     private fun AbilityEntry.toJson() = JSONObject().apply {
@@ -196,12 +246,22 @@ class PokemonRepository(context: Context) {
 
     private fun HeldItemEntry.toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("category", category); put("effect", effect)
-        put("battleRelevant", true)
+        put("battleRelevant", true); put("battleDataVersion", BATTLE_ITEM_DATA_VERSION); put("attributes", JSONArray(attributes))
+    }
+
+    private fun NatureEntry.toJson() = JSONObject().apply {
+        put("id", id); put("name", name)
+        put("increasedStat", increasedStat ?: JSONObject.NULL)
+        put("decreasedStat", decreasedStat ?: JSONObject.NULL)
     }
 
     private fun JSONObject.nullableInt(key: String): Int? = opt(key)
         ?.takeUnless { it == JSONObject.NULL }
         ?.let { (it as? Number)?.toInt() }
+
+    private fun JSONObject.nullableString(key: String): String? = opt(key)
+        ?.takeUnless { it == JSONObject.NULL }
+        ?.toString()
 
     private fun JSONObject.englishEffect(): String {
         val entries = optJSONArray("effect_entries") ?: return ""
@@ -387,14 +447,15 @@ class PokemonRepository(context: Context) {
     }
 
     private fun attachSpriteUris(species: PokemonSpecies) = species.copy(
-        boxSpriteUri = species.boxSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
-        battleFrontSpriteUri = species.battleFrontSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
-        battleBackSpriteUri = species.battleBackSpritePath?.let { Uri.fromFile(File(contextFilesDir, it)).toString() },
+        boxSpriteUri = localSpriteUri(species.boxSpritePath),
+        battleFrontSpriteUri = localSpriteUri(species.battleFrontSpritePath),
+        battleBackSpriteUri = localSpriteUri(species.battleBackSpritePath),
     )
 
     private fun String.spriteExtension(): String = substringAfterLast('.', "png").substringBefore('?')
 
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
+    private fun JSONArray?.stringsOrEmpty() = this?.strings().orEmpty()
 
     private fun JSONObject.optionalString(key: String): String? = opt(key)
         ?.takeUnless { it == JSONObject.NULL }
@@ -406,5 +467,9 @@ class PokemonRepository(context: Context) {
         "hembra", "female" -> "Female"
         "sin género", "genderless" -> "Genderless"
         else -> label
+    }
+
+    private companion object {
+        const val BATTLE_ITEM_DATA_VERSION = 2
     }
 }
