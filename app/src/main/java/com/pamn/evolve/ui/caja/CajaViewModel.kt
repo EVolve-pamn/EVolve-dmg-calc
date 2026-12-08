@@ -1,364 +1,119 @@
 package com.pamn.evolve.ui.caja
 
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.pamn.evolve.data.AbilityEntry
+import com.pamn.evolve.data.HeldItemEntry
+import com.pamn.evolve.data.MoveEntry
+import com.pamn.evolve.data.NatureEntry
+import com.pamn.evolve.data.PokemonSpecies
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
+import com.pamn.evolve.data.model.Gender
+import com.pamn.evolve.data.model.Stats
+import com.pamn.evolve.data.repository.CatalogRoomRepository
+import com.pamn.evolve.data.repository.UserDataRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-class CajaViewModel : ViewModel() {
+class CajaViewModel(
+    private val userRepository: UserDataRepository? = null,
+    private val catalogRepository: CatalogRoomRepository? = null
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CajaUiState())
     val uiState: StateFlow<CajaUiState> = _uiState.asStateFlow()
 
+    private var speciesCache: List<PokemonSpecies> = emptyList()
+    private var abilitiesCache: List<AbilityEntry> = emptyList()
+    private var movesCache: List<MoveEntry> = emptyList()
+    private var itemsCache: List<HeldItemEntry> = emptyList()
+    private var naturesCache: List<NatureEntry> = emptyList()
+    private var userPokemonCache: List<PokemonEntity> = emptyList()
+    private var moveIdsCache: Map<Int, List<Int>> = emptyMap()
+
     init {
-        val typePlanta = Color(0xFF7AC74C)
-        val typeVeneno = Color(0xFFA33EA1)
-        val typeFuego = Color(0xFFEE8130)
-        val typeAgua = Color(0xFF6390F0)
-        val typeVolador = Color(0xFFA98FF3)
-        val typeElectrico = Color(0xFFF7D02C)
-        val typeLucha = Color(0xFFC22E28)
-        val typeAcero = Color(0xFFB7B7CE)
-        val typeRoca = Color(0xFFB6A136)
-        val typeSiniestro = Color(0xFF705746)
-        val typePsiquico = Color(0xFFF95587)
-        val typeHada = Color(0xFFD685AD)
-        val typeFantasma = Color(0xFF735797)
-        val typeNormal = Color(0xFFA8A878)
-        val typeBicho = Color(0xFFA6B91A)
-        val typeDragon = Color(0xFF6F35FC)
-        val typeTierra = Color(0xFFE2BF65)
+        if (userRepository != null && catalogRepository != null) {
+            initRoomData()
+        }
+    }
 
-        val catalog = listOf(
-            PokemonCajaUiItem(
-                id = 1,
-                numeroPokedex = "#0001",
-                nombre = "Bulbasaur",
-                nivel = 5,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Planta", typePlanta), PokemonTipo("Veneno", typeVeneno)),
-                habilidad = "Espesura",
-                naturaleza = "Modesta",
-                notaStat = "3V (Sin Atq)",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png",
-                movimientos = listOf(MovimientoUi("Látigo Cepa", typePlanta), MovimientoUi("Bomba Lodo", typeVeneno), MovimientoUi("Somnífero", typePlanta), MovimientoUi("Placaje", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 2,
-                numeroPokedex = "#0002",
-                nombre = "Ivysaur",
-                nivel = 16,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Planta", typePlanta), PokemonTipo("Veneno", typeVeneno)),
-                habilidad = "Espesura",
-                naturaleza = "Modesta",
-                notaStat = "4V Perfectos",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/2.png",
-                movimientos = listOf(MovimientoUi("Látigo Cepa", typePlanta), MovimientoUi("Bomba Lodo", typeVeneno), MovimientoUi("Polvo Veneno", typeVeneno), MovimientoUi("Derribo", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 3,
-                numeroPokedex = "#0003",
-                nombre = "Venusaur",
-                nivel = 36,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Planta", typePlanta), PokemonTipo("Veneno", typeVeneno)),
-                habilidad = "Espesura",
-                naturaleza = "Modesta",
-                notaStat = "5V Perfectos",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png",
-                movimientos = listOf(MovimientoUi("Rayo Solar", typePlanta), MovimientoUi("Bomba Lodo", typeVeneno), MovimientoUi("Terremoto", typeTierra), MovimientoUi("Síntesis", typePlanta))
-            ),
-            PokemonCajaUiItem(
-                id = 4,
-                numeroPokedex = "#0004",
-                nombre = "Charmander",
-                nivel = 5,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Fuego", typeFuego)),
-                habilidad = "Mar llamas",
-                naturaleza = "Miedosa",
-                notaStat = "4V (Sin Atq. Esp)",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png",
-                movimientos = listOf(MovimientoUi("Ascuas", typeFuego), MovimientoUi("Garra Dragón", typeDragon), MovimientoUi("Lanzallamas", typeFuego), MovimientoUi("Ataque Rápido", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 5,
-                numeroPokedex = "#0005",
-                nombre = "Charmeleon",
-                nivel = 16,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Fuego", typeFuego)),
-                habilidad = "Mar llamas",
-                naturaleza = "Miedosa",
-                notaStat = "5V Perfectos",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/5.png",
-                movimientos = listOf(MovimientoUi("Lanzallamas", typeFuego), MovimientoUi("Garra Dragón", typeDragon), MovimientoUi("Colmillo Ígneo", typeFuego), MovimientoUi("Cuchillada", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 6,
-                numeroPokedex = "#0006",
-                nombre = "Charizard",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Fuego", typeFuego), PokemonTipo("Volador", typeVolador)),
-                habilidad = "Mar llamas",
-                naturaleza = "Miedosa",
-                notaStat = "252 Atq. Esp / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png",
-                item = "Gafas Elegidas",
-                movimientos = listOf(MovimientoUi("Lanzallamas", typeFuego), MovimientoUi("Tajo Aéreo", typeVolador), MovimientoUi("Pulso Dragón", typeDragon), MovimientoUi("Rayo Solar", typePlanta))
-            ),
-            PokemonCajaUiItem(
-                id = 25,
-                numeroPokedex = "#0025",
-                nombre = "Pikachu",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Eléctrico", typeElectrico)),
-                habilidad = "Electricidad estática",
-                naturaleza = "Miedosa",
-                notaStat = "5V Perfectos (Sin Atq)",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png",
-                item = "Banda Focus",
-                movimientos = listOf(MovimientoUi("Rayo", typeElectrico), MovimientoUi("Surf", typeAgua), MovimientoUi("Cola Férrea", typeAcero), MovimientoUi("Ataque Rápido", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 143,
-                numeroPokedex = "#0143",
-                nombre = "Snorlax",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Normal", typeNormal)),
-                habilidad = "Sebo",
-                naturaleza = "Agitada",
-                notaStat = "252 PS / 252 Def / 4 Def. Esp",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/143.png",
-                item = "Restos",
-                movimientos = listOf(MovimientoUi("Golpe Cuerpo", typeNormal), MovimientoUi("Triturar", typeSiniestro), MovimientoUi("Terremoto", typeTierra), MovimientoUi("Descanso", typePsiquico))
-            ),
-            PokemonCajaUiItem(
-                id = 212,
-                numeroPokedex = "#0212",
-                nombre = "Scizor",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Bicho", typeBicho), PokemonTipo("Acero", typeAcero)),
-                habilidad = "Experto",
-                naturaleza = "Firme",
-                notaStat = "252 PS / 252 Atq / 4 Vel",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/212.png",
-                item = "Banda Focus",
-                movimientos = listOf(MovimientoUi("Puño Bullet", typeAcero), MovimientoUi("Tijera X", typeBicho), MovimientoUi("Desarme", typeSiniestro), MovimientoUi("Danza Espada", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 248,
-                numeroPokedex = "#0248",
-                nombre = "Tyranitar",
-                nivel = 50,
-                genero = "Hembra",
-                tipos = listOf(PokemonTipo("Roca", typeRoca), PokemonTipo("Siniestro", typeSiniestro)),
-                habilidad = "Chorro arena",
-                naturaleza = "Cauta",
-                notaStat = "252 PS / 252 Def. Esp / 4 Atq",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/248.png",
-                item = "Restos",
-                movimientos = listOf(MovimientoUi("Roca Afilada", typeRoca), MovimientoUi("Triturar", typeSiniestro), MovimientoUi("Terremoto", typeTierra), MovimientoUi("Puño Fuego", typeFuego))
-            ),
-            PokemonCajaUiItem(
-                id = 282,
-                numeroPokedex = "#0282",
-                nombre = "Gardevoir",
-                nivel = 50,
-                genero = "Hembra",
-                tipos = listOf(PokemonTipo("Psíquico", typePsiquico), PokemonTipo("Hada", typeHada)),
-                habilidad = "Rastro",
-                naturaleza = "Modesta",
-                notaStat = "252 Atq. Esp / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/282.png",
-                item = "Pañuelo Elegido",
-                movimientos = listOf(MovimientoUi("Fuerza Lunar", typeHada), MovimientoUi("Psíquico", typePsiquico), MovimientoUi("Rayo Carga", typeElectrico), MovimientoUi("Bola Sombra", typeFantasma))
-            ),
-            PokemonCajaUiItem(
-                id = 350,
-                numeroPokedex = "#0350",
-                nombre = "Milotic",
-                nivel = 50,
-                genero = "Hembra",
-                tipos = listOf(PokemonTipo("Agua", typeAgua)),
-                habilidad = "Escama especial",
-                naturaleza = "Osada",
-                notaStat = "252 PS / 252 Def / 4 Atq. Esp",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/350.png",
-                item = "Restos",
-                movimientos = listOf(MovimientoUi("Surf", typeAgua), MovimientoUi("Rayo Hielo", typeAgua), MovimientoUi("Recuperación", typeNormal), MovimientoUi("Tóxico", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 376,
-                numeroPokedex = "#0376",
-                nombre = "Metagross",
-                nivel = 50,
-                genero = "Sin género",
-                tipos = listOf(PokemonTipo("Acero", typeAcero), PokemonTipo("Psíquico", typePsiquico)),
-                habilidad = "Cuerpo puro",
-                naturaleza = "Firme",
-                notaStat = "252 Atq / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/376.png",
-                item = "Casco Rokoso",
-                movimientos = listOf(MovimientoUi("Puño Meteoro", typeAcero), MovimientoUi("Cabezazo Zen", typePsiquico), MovimientoUi("Terremoto", typeTierra), MovimientoUi("Puño Hielo", typeHada))
-            ),
-            PokemonCajaUiItem(
-                id = 392,
-                numeroPokedex = "#0392",
-                nombre = "Infernape",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Fuego", typeFuego), PokemonTipo("Lucha", typeLucha)),
-                habilidad = "Mar llamas",
-                naturaleza = "Activa",
-                notaStat = "252 Atq / 252 Vel / 4 Atq. Esp",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/392.png",
-                item = "Vidasfera",
-                movimientos = listOf(MovimientoUi("A Bocajarro", typeLucha), MovimientoUi("Envite Ígneo", typeFuego), MovimientoUi("Puño Trueno", typeElectrico), MovimientoUi("Ida y Vuelta", typeBicho))
-            ),
-            PokemonCajaUiItem(
-                id = 445,
-                numeroPokedex = "#0445",
-                nombre = "Garchomp",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Dragón", typeDragon), PokemonTipo("Tierra", typeTierra)),
-                habilidad = "Piel tosca",
-                naturaleza = "Alegre",
-                notaStat = "252 Atq / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png",
-                item = "Vidasfera",
-                movimientos = listOf(MovimientoUi("Terremoto", typeTierra), MovimientoUi("Garra Dragón", typeDragon), MovimientoUi("Danza Dragón", typeDragon), MovimientoUi("Roca Afilada", typeRoca))
-            ),
-            PokemonCajaUiItem(
-                id = 448,
-                numeroPokedex = "#0448",
-                nombre = "Lucario",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Lucha", typeLucha), PokemonTipo("Acero", typeAcero)),
-                habilidad = "Foco interno",
-                naturaleza = "Pícara",
-                notaStat = "252 Atq / 252 Atq. Esp / 4 Vel",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/448.png",
-                item = "Vidasfera",
-                movimientos = listOf(MovimientoUi("A Bocajarro", typeLucha), MovimientoUi("Puño Bala", typeAcero), MovimientoUi("Velocidad Extrema", typeNormal), MovimientoUi("Esfera Aural", typeLucha))
-            ),
-            PokemonCajaUiItem(
-                id = 468,
-                numeroPokedex = "#0468",
-                nombre = "Togekiss",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Hada", typeHada), PokemonTipo("Volador", typeVolador)),
-                habilidad = "Dicha",
-                naturaleza = "Modesta",
-                notaStat = "252 PS / 252 Atq. Esp / 4 Vel",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/468.png",
-                item = "Restos",
-                movimientos = listOf(MovimientoUi("Tajo Aéreo", typeVolador), MovimientoUi("Brillo Mágico", typeHada), MovimientoUi("Onda Certera", typeLucha), MovimientoUi("Respiro", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 598,
-                numeroPokedex = "#0598",
-                nombre = "Ferrothorn",
-                nivel = 50,
-                genero = "Hembra",
-                tipos = listOf(PokemonTipo("Planta", typePlanta), PokemonTipo("Acero", typeAcero)),
-                habilidad = "Punta acero",
-                naturaleza = "Plácida",
-                notaStat = "252 PS / 88 Def / 168 Def. Esp",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/598.png",
-                item = "Restos",
-                movimientos = listOf(MovimientoUi("Giro Bola", typeAcero), MovimientoUi("Látigo Cepa", typePlanta), MovimientoUi("Tramparroca", typeRoca), MovimientoUi("Drenadoras", typePlanta))
-            ),
-            PokemonCajaUiItem(
-                id = 635,
-                numeroPokedex = "#0635",
-                nombre = "Hydreigon",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Siniestro", typeSiniestro), PokemonTipo("Dragón", typeDragon)),
-                habilidad = "Levitación",
-                naturaleza = "Miedosa",
-                notaStat = "252 Atq. Esp / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/635.png",
-                item = "Gafas Elegidas",
-                movimientos = listOf(MovimientoUi("Pulso Umbrío", typeSiniestro), MovimientoUi("Cometa Draco", typeDragon), MovimientoUi("Lanzallamas", typeFuego), MovimientoUi("Foco Esplendor", typeAcero))
-            ),
-            PokemonCajaUiItem(
-                id = 658,
-                numeroPokedex = "#0658",
-                nombre = "Greninja",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Agua", typeAgua), PokemonTipo("Siniestro", typeSiniestro)),
-                habilidad = "Mutatipo",
-                naturaleza = "Miedosa",
-                notaStat = "252 Atq. Esp / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/658.png",
-                item = "Vidasfera",
-                movimientos = listOf(MovimientoUi("Hidrobomba", typeAgua), MovimientoUi("Pulso Umbrío", typeSiniestro), MovimientoUi("Rayo Hielo", typeAgua), MovimientoUi("Ida y Vuelta", typeBicho))
-            ),
-            PokemonCajaUiItem(
-                id = 778,
-                numeroPokedex = "#0778",
-                nombre = "Mimikyu",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Fantasma", typeFantasma), PokemonTipo("Hada", typeHada)),
-                habilidad = "Disfraz",
-                naturaleza = "Firme",
-                notaStat = "252 Atq / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/778.png",
-                item = "Banda Focus",
-                movimientos = listOf(MovimientoUi("Carantoña", typeHada), MovimientoUi("Garra Umbría", typeFantasma), MovimientoUi("Sombra Vil", typeFantasma), MovimientoUi("Danza Espada", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 823,
-                numeroPokedex = "#0823",
-                nombre = "Corviknight",
-                nivel = 50,
-                genero = "Macho",
-                tipos = listOf(PokemonTipo("Acero", typeAcero), PokemonTipo("Volador", typeVolador)),
-                habilidad = "Presión",
-                naturaleza = "Agitada",
-                notaStat = "252 PS / 252 Def / 4 Def. Esp",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/823.png",
-                item = "Casco Rokoso",
-                movimientos = listOf(MovimientoUi("Pájaro Osado", typeVolador), MovimientoUi("Plancha Corporal", typeLucha), MovimientoUi("Respiro", typeNormal), MovimientoUi("Despejar", typeNormal))
-            ),
-            PokemonCajaUiItem(
-                id = 887,
-                numeroPokedex = "#0887",
-                nombre = "Dragapult",
-                nivel = 50,
-                genero = "Hembra",
-                tipos = listOf(PokemonTipo("Dragón", typeDragon), PokemonTipo("Fantasma", typeFantasma)),
-                habilidad = "Infiltrador",
-                naturaleza = "Miedosa",
-                notaStat = "252 Atq. Esp / 252 Vel / 4 PS",
-                spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/887.png",
-                item = "Pañuelo Elegido",
-                movimientos = listOf(MovimientoUi("Cometa Draco", typeDragon), MovimientoUi("Bola Sombra", typeFantasma), MovimientoUi("Lanzallamas", typeFuego), MovimientoUi("Rayo", typeElectrico))
+    private fun initRoomData() {
+        val catRepo = requireNotNull(catalogRepository)
+        val userRepo = requireNotNull(userRepository)
+
+        // Observe Catalog
+        viewModelScope.launch {
+            combine(
+                catRepo.observeSpecies(),
+                catRepo.observeAbilities(),
+                catRepo.observeMoves(),
+                catRepo.observeItems(),
+                catRepo.observeNatures()
+            ) { species, abilities, moves, items, natures ->
+                speciesCache = species
+                abilitiesCache = abilities
+                movesCache = moves
+                itemsCache = items
+                naturesCache = natures
+
+                val nationalPokedex = species.map {
+                    it.toPokemonCajaUiItem(abilities, natures, items, moves)
+                }
+
+                _uiState.update { current ->
+                    current.copy(pokedexNacional = nationalPokedex)
+                }
+                refreshUserPokemonUi()
+            }.collect {}
+        }
+
+        // Observe User Saved Box Pokemon
+        viewModelScope.launch {
+            userRepo.observePokemon().collect { entities ->
+                userPokemonCache = entities
+                val newMoveIdsMap = mutableMapOf<Int, List<Int>>()
+                for (entity in entities) {
+                    val editData = userRepo.getPokemonForEdit(entity.id)
+                    if (editData != null) {
+                        newMoveIdsMap[entity.id] = editData.moveIds
+                    }
+                }
+                moveIdsCache = newMoveIdsMap
+                refreshUserPokemonUi()
+            }
+        }
+    }
+
+    private fun refreshUserPokemonUi() {
+        if (userRepository == null) return
+
+        val mappedBoxList = userPokemonCache.map { entity ->
+            val moveIds = moveIdsCache[entity.id] ?: emptyList()
+            entity.toPokemonCajaUiItem(
+                speciesList = speciesCache,
+                abilitiesList = abilitiesCache,
+                naturesList = naturesCache,
+                itemsList = itemsCache,
+                movesList = movesCache,
+                moveIds = moveIds
             )
-        )
+        }
 
-        val initialBox = catalog.take(18)
-
-        _uiState.update {
-            it.copy(
-                pokemonList = initialBox,
-                pokedexNacional = catalog,
-                pokemonSeleccionado = initialBox.firstOrNull(),
-                contador = initialBox.size
+        _uiState.update { current ->
+            val updatedSelected = if (current.pokemonSeleccionado != null) {
+                mappedBoxList.find { it.id == current.pokemonSeleccionado.id } ?: mappedBoxList.firstOrNull()
+            } else {
+                mappedBoxList.firstOrNull()
+            }
+            current.copy(
+                pokemonList = mappedBoxList,
+                pokemonSeleccionado = updatedSelected,
+                contador = mappedBoxList.size
             )
         }
     }
@@ -386,14 +141,26 @@ class CajaViewModel : ViewModel() {
     }
 
     fun actualizarPokemon(pokemonEditado: PokemonCajaUiItem) {
-        _uiState.update { state ->
-            val updatedList = state.pokemonList.map { p ->
-                if (p.id == pokemonEditado.id) pokemonEditado else p
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                val currentEditData = userRepo.getPokemonForEdit(pokemonEditado.id)
+                val currentMoveIds = currentEditData?.moveIds ?: pokemonEditado.moveIds
+
+                val (entity, mappedMoveIds) = pokemonEditado.toPokemonEntity(
+                    speciesList = speciesCache,
+                    abilitiesList = abilitiesCache,
+                    naturesList = naturesCache,
+                    itemsList = itemsCache,
+                    movesList = movesCache
+                )
+
+                val moveIdsToSave = if (mappedMoveIds.isNotEmpty()) mappedMoveIds else currentMoveIds
+
+                userRepo.updatePokemon(entity, moveIdsToSave)
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-            state.copy(
-                pokemonList = updatedList,
-                pokemonSeleccionado = if (state.pokemonSeleccionado?.id == pokemonEditado.id) pokemonEditado else state.pokemonSeleccionado
-            )
         }
     }
 
@@ -410,16 +177,89 @@ class CajaViewModel : ViewModel() {
     }
 
     fun anadirPokemonACaja(especie: PokemonCajaUiItem) {
-        val newId = (_uiState.value.pokemonList.maxOfOrNull { it.id } ?: 0) + 1
-        val nuevoPokemon = especie.copy(id = newId)
-        _uiState.update { state ->
-            val updatedList = state.pokemonList + nuevoPokemon
-            state.copy(
-                pokemonList = updatedList,
-                pokemonSeleccionado = nuevoPokemon,
-                contador = updatedList.size,
-                isAnadirModalOpen = false
-            )
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                val species = speciesCache.find { it.id == especie.speciesId || it.id == especie.id }
+                    ?: return@launch
+
+                val defaultAbilityName = species.abilities.firstOrNull() ?: especie.habilidad
+                val abilityId = abilitiesCache.find { it.name.equals(defaultAbilityName, ignoreCase = true) }?.id
+                    ?: abilitiesCache.find { it.name in species.abilities }?.id
+                    ?: 1
+
+                val natureId = naturesCache.firstOrNull()?.id ?: 1
+
+                val genderEnum = when {
+                    species.possibleGenders.any { it.equals("Male", ignoreCase = true) || it.equals("Macho", ignoreCase = true) } -> Gender.Male
+                    species.possibleGenders.any { it.equals("Female", ignoreCase = true) || it.equals("Hembra", ignoreCase = true) } -> Gender.Female
+                    else -> Gender.NoGender
+                }
+
+                val learnsetMoveNames = species.moves
+                val validMoveIds = learnsetMoveNames.mapNotNull { name ->
+                    movesCache.find { it.name.equals(name, ignoreCase = true) }?.id
+                }.distinct().take(4)
+
+                val defaultMoveIds = if (validMoveIds.isNotEmpty()) validMoveIds else {
+                    movesCache.take(1).map { it.id }
+                }
+
+                val newPokemon = PokemonEntity(
+                    id = 0,
+                    nickname = species.name,
+                    level = 50,
+                    speciesId = species.id,
+                    abilityId = abilityId,
+                    itemId = null,
+                    natureId = natureId,
+                    gender = genderEnum,
+                    ivs = Stats(31, 31, 31, 31, 31, 31),
+                    evs = Stats(0, 0, 0, 0, 0, 0)
+                )
+
+                val savedId = userRepo.savePokemon(newPokemon, defaultMoveIds)
+                userRepo.addPokemonToBox(savedId)
+                _uiState.update { it.copy(isAnadirModalOpen = false) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _uiState.update { it.copy(isAnadirModalOpen = false) }
+            }
+        }
+    }
+
+    fun eliminarPokemon(pokemonId: Int) {
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                userRepo.deletePokemon(pokemonId)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun duplicarPokemon(pokemonId: Int) {
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                val newId = userRepo.duplicatePokemon(pokemonId)
+                userRepo.addPokemonToBox(newId)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    companion object {
+        fun provideFactory(
+            userRepository: UserDataRepository,
+            catalogRepository: CatalogRoomRepository
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return CajaViewModel(userRepository, catalogRepository) as T
+            }
         }
     }
 }

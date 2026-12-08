@@ -1,6 +1,14 @@
 package com.pamn.evolve.ui.caja
 
 import androidx.compose.ui.graphics.Color
+import com.pamn.evolve.data.AbilityEntry
+import com.pamn.evolve.data.HeldItemEntry
+import com.pamn.evolve.data.MoveEntry
+import com.pamn.evolve.data.NatureEntry
+import com.pamn.evolve.data.PokemonSpecies
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
+import com.pamn.evolve.data.model.Gender
+import com.pamn.evolve.data.model.Stats
 
 data class PokemonTipo(
     val nombre: String,
@@ -25,7 +33,14 @@ data class PokemonCajaUiItem(
     val spriteUrl: String,
     val item: String? = null,
     val apodo: String = nombre,
-    val movimientos: List<MovimientoUi> = emptyList()
+    val movimientos: List<MovimientoUi> = emptyList(),
+    val speciesId: Int = id,
+    val abilityId: Int = 0,
+    val natureId: Int = 0,
+    val itemId: Int? = null,
+    val ivs: Stats = Stats(31, 31, 31, 31, 31, 31),
+    val evs: Stats = Stats(0, 0, 0, 0, 0, 0),
+    val moveIds: List<Int> = emptyList()
 )
 
 enum class FiltroBusqueda {
@@ -41,3 +56,179 @@ data class CajaUiState(
     val filtroSeleccionado: FiltroBusqueda = FiltroBusqueda.NOMBRE,
     val isAnadirModalOpen: Boolean = false
 )
+
+fun parsePokemonTipo(typeStr: String): PokemonTipo {
+    val clean = typeStr.trim().lowercase()
+    return when (clean) {
+        "grass", "planta" -> PokemonTipo("Planta", Color(0xFF7AC74C))
+        "poison", "veneno" -> PokemonTipo("Veneno", Color(0xFFA33EA1))
+        "fire", "fuego" -> PokemonTipo("Fuego", Color(0xFFEE8130))
+        "water", "agua" -> PokemonTipo("Agua", Color(0xFF6390F0))
+        "flying", "volador" -> PokemonTipo("Volador", Color(0xFFA98FF3))
+        "electric", "eléctrico", "electrico" -> PokemonTipo("Eléctrico", Color(0xFFF7D02C))
+        "fighting", "lucha" -> PokemonTipo("Lucha", Color(0xFFC22E28))
+        "steel", "acero" -> PokemonTipo("Acero", Color(0xFFB7B7CE))
+        "rock", "roca" -> PokemonTipo("Roca", Color(0xFFB6A136))
+        "dark", "siniestro" -> PokemonTipo("Siniestro", Color(0xFF705746))
+        "psychic", "psíquico", "psiquico" -> PokemonTipo("Psíquico", Color(0xFFF95587))
+        "fairy", "hada" -> PokemonTipo("Hada", Color(0xFFD685AD))
+        "ghost", "fantasma" -> PokemonTipo("Fantasma", Color(0xFF735797))
+        "normal" -> PokemonTipo("Normal", Color(0xFFA8A878))
+        "bug", "bicho" -> PokemonTipo("Bicho", Color(0xFFA6B91A))
+        "dragon", "dragón" -> PokemonTipo("Dragón", Color(0xFF6F35FC))
+        "ground", "tierra" -> PokemonTipo("Tierra", Color(0xFFE2BF65))
+        "ice", "hielo" -> PokemonTipo("Hielo", Color(0xFF96D9D6))
+        else -> PokemonTipo(typeStr.replaceFirstChar { it.uppercase() }, Color(0xFFA8A878))
+    }
+}
+
+fun Gender.toGenderString(): String = when (this) {
+    Gender.Male -> "Macho"
+    Gender.Female -> "Hembra"
+    Gender.NoGender -> "Sin género"
+}
+
+fun String.toGenderEnum(): Gender = when (trim().lowercase()) {
+    "macho", "male" -> Gender.Male
+    "hembra", "female" -> Gender.Female
+    else -> Gender.NoGender
+}
+
+fun formatStatsNote(ivs: Stats, evs: Stats): String {
+    val totalEvs = evs.hp + evs.atk + evs.def + evs.spa + evs.spd + evs.spe
+    val count31Ivs = listOf(ivs.hp, ivs.atk, ivs.def, ivs.spa, ivs.spd, ivs.spe).count { it == 31 }
+    return if (totalEvs > 0) {
+        val parts = mutableListOf<String>()
+        if (evs.hp > 0) parts.add("${evs.hp} PS")
+        if (evs.atk > 0) parts.add("${evs.atk} Atq")
+        if (evs.def > 0) parts.add("${evs.def} Def")
+        if (evs.spa > 0) parts.add("${evs.spa} Atq. Esp")
+        if (evs.spd > 0) parts.add("${evs.spd} Def. Esp")
+        if (evs.spe > 0) parts.add("${evs.spe} Vel")
+        parts.joinToString(" / ")
+    } else if (count31Ivs > 0) {
+        "$count31Ivs V Perfectos"
+    } else {
+        "Sin EVs asignados"
+    }
+}
+
+fun PokemonSpecies.toPokemonCajaUiItem(
+    abilities: List<AbilityEntry> = emptyList(),
+    natures: List<NatureEntry> = emptyList(),
+    items: List<HeldItemEntry> = emptyList(),
+    moves: List<MoveEntry> = emptyList()
+): PokemonCajaUiItem {
+    val sprite = this.boxSpriteUri ?: this.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png"
+    val defaultAbility = this.abilities.firstOrNull() ?: ""
+    val defaultNature = natures.firstOrNull()?.name ?: "Rara"
+    val defaultGenderStr = if ("Male" in this.possibleGenders) "Macho" else if ("Female" in this.possibleGenders) "Hembra" else "Sin género"
+
+    return PokemonCajaUiItem(
+        id = this.id,
+        speciesId = this.id,
+        numeroPokedex = "#${this.id.toString().padStart(4, '0')}",
+        nombre = this.name.replaceFirstChar { it.uppercase() },
+        apodo = this.name.replaceFirstChar { it.uppercase() },
+        nivel = 50,
+        genero = defaultGenderStr,
+        tipos = this.types.map { parsePokemonTipo(it) },
+        habilidad = defaultAbility,
+        naturaleza = defaultNature,
+        notaStat = "31 IVs",
+        spriteUrl = sprite,
+        item = null,
+        movimientos = emptyList()
+    )
+}
+
+fun PokemonEntity.toPokemonCajaUiItem(
+    speciesList: List<PokemonSpecies>,
+    abilitiesList: List<AbilityEntry>,
+    naturesList: List<NatureEntry>,
+    itemsList: List<HeldItemEntry>,
+    movesList: List<MoveEntry>,
+    moveIds: List<Int>
+): PokemonCajaUiItem {
+    val species = speciesList.find { it.id == speciesId }
+    val speciesName = species?.name?.replaceFirstChar { it.uppercase() } ?: "Pokémon #$speciesId"
+    val sprite = species?.boxSpriteUri ?: species?.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/$speciesId.png"
+    val abilityName = abilitiesList.find { it.id == abilityId }?.name ?: species?.abilities?.firstOrNull() ?: "Desconocida"
+    val natureName = naturesList.find { it.id == natureId }?.name ?: "Rara"
+    val itemName = itemsList.find { it.id == itemId }?.name
+
+    val resolvedMoves = moveIds.mapNotNull { id ->
+        movesList.find { it.id == id }?.let { move ->
+            MovimientoUi(
+                nombre = move.name.replaceFirstChar { it.uppercase() },
+                colorTipo = parsePokemonTipo(move.type).color
+            )
+        }
+    }
+
+    val tipos = species?.types?.map { parsePokemonTipo(it) } ?: listOf(PokemonTipo("Normal", Color(0xFFA8A878)))
+
+    return PokemonCajaUiItem(
+        id = id,
+        speciesId = speciesId,
+        numeroPokedex = "#${speciesId.toString().padStart(4, '0')}",
+        nombre = speciesName,
+        apodo = nickname.ifBlank { speciesName },
+        nivel = level,
+        genero = gender.toGenderString(),
+        tipos = tipos,
+        habilidad = abilityName,
+        naturaleza = natureName,
+        notaStat = formatStatsNote(ivs, evs),
+        spriteUrl = sprite,
+        item = itemName,
+        movimientos = resolvedMoves,
+        abilityId = abilityId,
+        natureId = natureId,
+        itemId = itemId,
+        ivs = ivs,
+        evs = evs,
+        moveIds = moveIds
+    )
+}
+
+fun PokemonCajaUiItem.toPokemonEntity(
+    speciesList: List<PokemonSpecies>,
+    abilitiesList: List<AbilityEntry>,
+    naturesList: List<NatureEntry>,
+    itemsList: List<HeldItemEntry>,
+    movesList: List<MoveEntry>
+): Pair<PokemonEntity, List<Int>> {
+    val matchedNature = naturesList.find { it.name.equals(naturaleza, ignoreCase = true) }?.id ?: natureId
+    val matchedAbility = abilitiesList.find { it.name.equals(habilidad, ignoreCase = true) }?.id ?: abilityId
+    val matchedItem = itemsList.find { it.name.equals(item, ignoreCase = true) }?.id ?: itemId
+
+    val matchedMoveIds = movimientos.mapNotNull { uiMove ->
+        movesList.find { it.name.equals(uiMove.nombre, ignoreCase = true) }?.id
+    }.ifEmpty { moveIds }
+
+    val finalNatureId = if (matchedNature > 0) matchedNature else (naturesList.firstOrNull()?.id ?: 1)
+    val finalAbilityId = if (matchedAbility > 0) matchedAbility else (abilitiesList.firstOrNull()?.id ?: 1)
+    val finalMoveIds = if (matchedMoveIds.isNotEmpty()) matchedMoveIds.take(4) else {
+        val species = speciesList.find { it.id == speciesId }
+        val defaultFromSpecies = species?.moves?.mapNotNull { name ->
+            movesList.find { it.name.equals(name, ignoreCase = true) }?.id
+        }?.take(4) ?: emptyList()
+        if (defaultFromSpecies.isNotEmpty()) defaultFromSpecies else movesList.take(1).map { it.id }
+    }
+
+    val entity = PokemonEntity(
+        id = id,
+        speciesId = speciesId,
+        nickname = apodo.ifBlank { nombre },
+        level = nivel.coerceIn(1, 100),
+        gender = genero.toGenderEnum(),
+        natureId = finalNatureId,
+        abilityId = finalAbilityId,
+        itemId = matchedItem,
+        ivs = ivs,
+        evs = evs
+    )
+
+    return Pair(entity, finalMoveIds)
+}

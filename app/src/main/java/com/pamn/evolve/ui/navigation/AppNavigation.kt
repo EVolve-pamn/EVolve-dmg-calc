@@ -13,6 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pamn.evolve.data.repository.CatalogRoomRepository
+import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.AnadirPokemonBottomSheet
 import com.pamn.evolve.ui.caja.CajaViewModel
 import com.pamn.evolve.ui.caja.EditarPokemonScreen
@@ -29,7 +31,13 @@ sealed interface AppScreen {
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
-    viewModel: CajaViewModel = viewModel()
+    userRepository: UserDataRepository? = null,
+    catalogRepository: CatalogRoomRepository? = null,
+    viewModel: CajaViewModel = if (userRepository != null && catalogRepository != null) {
+        viewModel(factory = CajaViewModel.provideFactory(userRepository, catalogRepository))
+    } else {
+        viewModel()
+    }
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
