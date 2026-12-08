@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pamn.evolve.ui.caja.AnadirPokemonBottomSheet
 import com.pamn.evolve.ui.caja.CajaViewModel
 import com.pamn.evolve.ui.caja.EditarPokemonScreen
 import com.pamn.evolve.ui.caja.MiCajaScreen
@@ -30,6 +31,7 @@ fun AppNavigation(
     modifier: Modifier = Modifier,
     viewModel: CajaViewModel = viewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -56,12 +58,22 @@ fun AppNavigation(
                             viewModel = viewModel,
                             onEditarClick = { pokemon ->
                                 currentScreen = AppScreen.Editar(pokemon)
+                            },
+                            onAnadirClick = {
+                                viewModel.setAnadirModalOpen(true)
                             }
                         )
                         1 -> TempScreen(title = "Equipos")
                         2 -> TempScreen(title = "Calculadora")
                     }
                 }
+            }
+
+            if (uiState.isAnadirModalOpen) {
+                AnadirPokemonBottomSheet(
+                    viewModel = viewModel,
+                    onDismiss = { viewModel.setAnadirModalOpen(false) }
+                )
             }
         }
         is AppScreen.Editar -> {

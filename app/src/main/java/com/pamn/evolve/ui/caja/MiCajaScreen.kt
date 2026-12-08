@@ -30,7 +30,8 @@ import java.util.Locale
 fun MiCajaScreen(
     modifier: Modifier = Modifier,
     viewModel: CajaViewModel = viewModel(),
-    onEditarClick: (PokemonCajaUiItem) -> Unit = {}
+    onEditarClick: (PokemonCajaUiItem) -> Unit = {},
+    onAnadirClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -282,7 +283,7 @@ fun MiCajaScreen(
             contentAlignment = Alignment.Center
         ) {
             Button(
-                onClick = { /* Acción añadir */ },
+                onClick = onAnadirClick,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .shadow(8.dp, RoundedCornerShape(24.dp)),

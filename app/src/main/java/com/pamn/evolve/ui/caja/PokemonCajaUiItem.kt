@@ -28,8 +28,16 @@ data class PokemonCajaUiItem(
     val movimientos: List<MovimientoUi> = emptyList()
 )
 
+enum class FiltroBusqueda {
+    NOMBRE, TIPO, HABILIDAD, MOVIMIENTO
+}
+
 data class CajaUiState(
     val pokemonList: List<PokemonCajaUiItem> = emptyList(),
+    val pokedexNacional: List<PokemonCajaUiItem> = emptyList(),
     val pokemonSeleccionado: PokemonCajaUiItem? = null,
-    val contador: Int = 0
+    val contador: Int = 0,
+    val textoBusqueda: String = "",
+    val filtroSeleccionado: FiltroBusqueda = FiltroBusqueda.NOMBRE,
+    val isAnadirModalOpen: Boolean = false
 )
