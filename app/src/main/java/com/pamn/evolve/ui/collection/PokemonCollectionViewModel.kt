@@ -40,6 +40,8 @@ data class CollectionState(
     val editPokemonLoadError: String? = null,
     val deletingPokemonId: Int? = null,
     val deletePokemonError: String? = null,
+    val duplicatingPokemonId: Int? = null,
+    val duplicatePokemonError: String? = null,
 )
 
 class PokemonCollectionViewModel(
@@ -138,6 +140,20 @@ class PokemonCollectionViewModel(
                 _state.update { it.copy(deletePokemonError = exception.message ?: "No se pudo eliminar el Pokémon") }
             } finally {
                 _state.update { it.copy(deletingPokemonId = null) }
+            }
+        }
+    }
+
+    fun duplicatePokemon(id: Int) {
+        if (_state.value.duplicatingPokemonId != null) return
+        _state.update { it.copy(duplicatingPokemonId = id, duplicatePokemonError = null) }
+        viewModelScope.launch {
+            try {
+                userRepository.duplicatePokemon(id)
+            } catch (exception: Exception) {
+                _state.update { it.copy(duplicatePokemonError = exception.message ?: "No se pudo duplicar el Pokémon") }
+            } finally {
+                _state.update { it.copy(duplicatingPokemonId = null) }
             }
         }
     }

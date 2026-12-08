@@ -60,6 +60,7 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                 }
                 state.userPokemonError?.let { Text("Error leyendo la colección: $it", color = MaterialTheme.colorScheme.error) }
                 state.deletePokemonError?.let { Text("Error al eliminar: $it", color = MaterialTheme.colorScheme.error) }
+                state.duplicatePokemonError?.let { Text("Error al duplicar: $it", color = MaterialTheme.colorScheme.error) }
                 if (state.loadingPokemonForEdit) CircularProgressIndicator()
                 state.editPokemonLoadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if ((showForm || state.editingPokemon != null) && state.species.isNotEmpty()) {
@@ -89,6 +90,10 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                             showForm = false
                             viewModel.loadPokemonForEdit(pokemon.id)
                         }) { Text("Editar") }
+                        Button(
+                            onClick = { viewModel.duplicatePokemon(pokemon.id) },
+                            enabled = state.duplicatingPokemonId == null,
+                        ) { Text(if (state.duplicatingPokemonId == pokemon.id) "Duplicando…" else "Duplicar") }
                         Button(
                             onClick = { pendingDelete = pokemon },
                             enabled = state.deletingPokemonId == null,

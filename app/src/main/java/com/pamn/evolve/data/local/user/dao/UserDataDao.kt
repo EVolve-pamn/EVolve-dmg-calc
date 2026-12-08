@@ -84,6 +84,19 @@ interface UserDataDao {
     }
 
     @Transaction
+    suspend fun duplicatePokemon(pokemonId: Int): Int {
+        val original = checkNotNull(getPokemon(pokemonId)) { "Pokémon was not found" }
+        val originalMoveIds = getPokemonMoveIds(pokemonId)
+        val newPokemonId = insertPokemon(original.copy(id = 0)).toInt()
+        if (originalMoveIds.isNotEmpty()) {
+            savePokemonMoves(originalMoveIds.mapIndexed { slot, moveId ->
+                PokemonMoveCrossRef(pokemonId = newPokemonId, moveId = moveId, slot = slot)
+            })
+        }
+        return newPokemonId
+    }
+
+    @Transaction
     suspend fun addPokemonToTeam(teamId: Int, pokemonId: Int): Boolean {
         if (isPokemonInTeam(teamId, pokemonId)) return false
         if (teamPokemonCount(teamId) >= 6) return false

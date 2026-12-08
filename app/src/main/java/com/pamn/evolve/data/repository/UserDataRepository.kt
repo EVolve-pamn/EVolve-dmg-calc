@@ -37,6 +37,11 @@ class UserDataRepository(
         userDao.updatePokemonWithMoves(pokemon, moveIds)
     }
 
+    suspend fun duplicatePokemon(pokemonId: Int): Int = withContext(Dispatchers.IO) {
+        require(pokemonId > 0) { "A valid Pokémon id is required" }
+        userDao.duplicatePokemon(pokemonId)
+    }
+
     private suspend fun validatePokemon(pokemon: PokemonEntity, moveIds: List<Int>) {
         require(pokemon.level in 1..100) { "Pokémon level must be between 1 and 100" }
         require(pokemon.nickname.isNotBlank()) { "Pokémon nickname cannot be empty" }
