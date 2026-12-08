@@ -21,6 +21,7 @@ import com.pamn.evolve.ui.caja.EditarPokemonScreen
 import com.pamn.evolve.ui.caja.MiCajaScreen
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.components.EvolveBottomBar
+import com.pamn.evolve.ui.equipos.EquiposScreen
 import com.pamn.evolve.ui.theme.EVolveTheme
 
 sealed interface AppScreen {
@@ -71,7 +72,10 @@ fun AppNavigation(
                                 viewModel.setAnadirModalOpen(true)
                             }
                         )
-                        1 -> TempScreen(title = "Equipos")
+                        1 -> EquiposScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onCloseClick = { selectedTab = 0 }
+                        )
                         2 -> TempScreen(title = "Calculadora")
                     }
                 }

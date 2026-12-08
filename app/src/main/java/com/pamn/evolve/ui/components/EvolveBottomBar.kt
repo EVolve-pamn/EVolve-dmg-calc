@@ -1,7 +1,7 @@
 package com.pamn.evolve.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -22,7 +22,7 @@ fun EvolveBottomBar(
     onTabSelected: (Int) -> Unit = {}
 ) {
     NavigationBar(
-        modifier = modifier.height(64.dp),
+        modifier = modifier.navigationBarsPadding(),
         containerColor = Color(0xFFF5F5F7),
         tonalElevation = 0.dp
     ) {
