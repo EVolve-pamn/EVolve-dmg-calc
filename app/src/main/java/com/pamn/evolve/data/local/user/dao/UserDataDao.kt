@@ -21,6 +21,7 @@ interface UserDataDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertPokemon(pokemon: PokemonEntity): Long
     @Update suspend fun updatePokemon(pokemon: PokemonEntity): Int
     @Delete suspend fun deletePokemon(pokemon: PokemonEntity)
+    @Query("DELETE FROM pokemon WHERE id = :pokemonId") suspend fun deletePokemonById(pokemonId: Int): Int
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun savePokemonMoves(moves: List<PokemonMoveCrossRef>)
     @Query("DELETE FROM pokemon_moves WHERE pokemonId = :pokemonId") suspend fun clearPokemonMoves(pokemonId: Int)
     @Query("SELECT moveId FROM pokemon_moves WHERE pokemonId = :pokemonId ORDER BY slot") suspend fun getPokemonMoveIds(pokemonId: Int): List<Int>

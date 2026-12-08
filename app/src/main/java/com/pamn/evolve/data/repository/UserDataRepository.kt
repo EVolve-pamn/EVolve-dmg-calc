@@ -67,8 +67,9 @@ class UserDataRepository(
         userDao.removePokemonFromTeam(teamId, pokemonId)
     }
 
-    suspend fun deletePokemon(pokemon: PokemonEntity) = withContext(Dispatchers.IO) {
-        userDao.deletePokemon(pokemon)
+    suspend fun deletePokemon(pokemonId: Int) = withContext(Dispatchers.IO) {
+        require(pokemonId > 0) { "A valid Pokémon id is required" }
+        check(userDao.deletePokemonById(pokemonId) == 1) { "Pokémon was not found" }
     }
 
     suspend fun deleteTeam(team: TeamEntity) = withContext(Dispatchers.IO) {

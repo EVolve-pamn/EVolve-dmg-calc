@@ -38,6 +38,8 @@ data class CollectionState(
     val editingPokemon: UserDataRepository.PokemonEditData? = null,
     val loadingPokemonForEdit: Boolean = false,
     val editPokemonLoadError: String? = null,
+    val deletingPokemonId: Int? = null,
+    val deletePokemonError: String? = null,
 )
 
 class PokemonCollectionViewModel(
@@ -119,6 +121,26 @@ class PokemonCollectionViewModel(
     }
 
     fun cancelEditing() = _state.update { it.copy(editingPokemon = null, editPokemonLoadError = null, savePokemonError = null) }
+
+    fun deletePokemon(id: Int) {
+        if (_state.value.deletingPokemonId != null) return
+        _state.update {
+            it.copy(
+                deletingPokemonId = id,
+                deletePokemonError = null,
+                editingPokemon = it.editingPokemon?.takeUnless { editData -> editData.pokemon.id == id },
+            )
+        }
+        viewModelScope.launch {
+            try {
+                userRepository.deletePokemon(id)
+            } catch (exception: Exception) {
+                _state.update { it.copy(deletePokemonError = exception.message ?: "No se pudo eliminar el Pokémon") }
+            } finally {
+                _state.update { it.copy(deletingPokemonId = null) }
+            }
+        }
+    }
 
     fun refresh(tab: CatalogTab) {
         if (progress(tab).loading) return

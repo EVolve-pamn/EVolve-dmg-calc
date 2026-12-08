@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -36,6 +38,7 @@ import com.pamn.evolve.data.model.Stats
 fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showForm by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PokemonEntity?>(null) }
 
     Scaffold { padding ->
         LazyColumn(
@@ -56,6 +59,7 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                     state.pokemonProgress.error?.let { Text("No se pudo cargar el catálogo: $it", color = MaterialTheme.colorScheme.error) }
                 }
                 state.userPokemonError?.let { Text("Error leyendo la colección: $it", color = MaterialTheme.colorScheme.error) }
+                state.deletePokemonError?.let { Text("Error al eliminar: $it", color = MaterialTheme.colorScheme.error) }
                 if (state.loadingPokemonForEdit) CircularProgressIndicator()
                 state.editPokemonLoadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if ((showForm || state.editingPokemon != null) && state.species.isNotEmpty()) {
@@ -85,10 +89,33 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                             showForm = false
                             viewModel.loadPokemonForEdit(pokemon.id)
                         }) { Text("Editar") }
+                        Button(
+                            onClick = { pendingDelete = pokemon },
+                            enabled = state.deletingPokemonId == null,
+                        ) { Text(if (state.deletingPokemonId == pokemon.id) "Eliminando…" else "Eliminar") }
                     }
                 }
             }
         }
+    }
+    pendingDelete?.let { pokemon ->
+        AlertDialog(
+            onDismissRequest = { if (state.deletingPokemonId == null) pendingDelete = null },
+            title = { Text("Eliminar Pokémon") },
+            text = { Text("¿Quieres eliminar a ${pokemon.nickname}? También se quitará de los equipos y de la caja.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deletePokemon(pokemon.id)
+                        pendingDelete = null
+                    },
+                    enabled = state.deletingPokemonId == null,
+                ) { Text("Eliminar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }, enabled = state.deletingPokemonId == null) { Text("Cancelar") }
+            },
+        )
     }
 }
 
