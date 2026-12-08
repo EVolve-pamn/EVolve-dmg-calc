@@ -54,7 +54,9 @@ data class CajaUiState(
     val contador: Int = 0,
     val textoBusqueda: String = "",
     val filtroSeleccionado: FiltroBusqueda = FiltroBusqueda.NOMBRE,
-    val isAnadirModalOpen: Boolean = false
+    val isAnadirModalOpen: Boolean = false,
+    val isPokePasteModalOpen: Boolean = false,
+    val pokePasteResultText: String? = null
 )
 
 fun parsePokemonTipo(typeStr: String): PokemonTipo {

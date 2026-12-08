@@ -251,6 +251,67 @@ class CajaViewModel(
         }
     }
 
+    fun setPokePasteModalOpen(open: Boolean) {
+        _uiState.update { it.copy(isPokePasteModalOpen = open, pokePasteResultText = null) }
+    }
+
+    fun importarPokePaste(rawText: String) {
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                val parsedBlocks = PokePasteParser.parseBlocks(rawText)
+                if (parsedBlocks.isEmpty()) {
+                    _uiState.update { it.copy(pokePasteResultText = "No se detectó ningún Pokémon en el texto introducido.") }
+                    return@launch
+                }
+
+                var importedCount = 0
+                var unrecognizedCount = 0
+
+                for (parsed in parsedBlocks) {
+                    val pair = PokePasteParser.toValidPokemonEntity(
+                        parsed = parsed,
+                        speciesList = speciesCache,
+                        abilitiesList = abilitiesCache,
+                        naturesList = naturesCache,
+                        itemsList = itemsCache,
+                        movesList = movesCache
+                    )
+
+                    if (pair != null) {
+                        val (entity, moveIds) = pair
+                        val savedId = userRepo.savePokemon(entity, moveIds)
+                        userRepo.addPokemonToBox(savedId)
+                        importedCount++
+                    } else {
+                        unrecognizedCount++
+                    }
+                }
+
+                val resultMsg = buildString {
+                    if (importedCount > 0) {
+                        append("¡Se han importado $importedCount Pokémon a la caja con éxito!")
+                    } else {
+                        append("No se pudo importar ningún Pokémon.")
+                    }
+                    if (unrecognizedCount > 0) {
+                        append(" ($unrecognizedCount especies no reconocidas).")
+                    }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        pokePasteResultText = resultMsg,
+                        isPokePasteModalOpen = false
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _uiState.update { it.copy(pokePasteResultText = "Error durante la importación: ${e.message}") }
+            }
+        }
+    }
+
     companion object {
         fun provideFactory(
             userRepository: UserDataRepository,
