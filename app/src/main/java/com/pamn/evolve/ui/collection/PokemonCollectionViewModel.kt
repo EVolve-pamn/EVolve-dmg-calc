@@ -10,6 +10,8 @@ import com.pamn.evolve.data.MoveEntry
 import com.pamn.evolve.data.NatureEntry
 import com.pamn.evolve.data.PokemonSpecies
 import com.pamn.evolve.data.repository.CatalogRoomRepository
+import com.pamn.evolve.data.repository.UserDataRepository
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,13 +31,25 @@ data class CollectionState(
     val abilityProgress: CatalogProgress = CatalogProgress(loading = true),
     val moveProgress: CatalogProgress = CatalogProgress(loading = true),
     val itemProgress: CatalogProgress = CatalogProgress(loading = true),
+    val userPokemon: List<PokemonEntity> = emptyList(),
+    val userPokemonError: String? = null,
+    val savingPokemon: Boolean = false,
+    val savePokemonError: String? = null,
 )
 
-class PokemonCollectionViewModel(private val repository: CatalogRoomRepository) : ViewModel() {
+class PokemonCollectionViewModel(
+    private val repository: CatalogRoomRepository,
+    private val userRepository: UserDataRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(CollectionState())
     val state: StateFlow<CollectionState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            userRepository.observePokemon()
+                .catch { exception -> _state.update { it.copy(userPokemonError = exception.message ?: "Could not read saved Pokémon") } }
+                .collect { pokemon -> _state.update { it.copy(userPokemon = pokemon, userPokemonError = null) } }
+        }
         viewModelScope.launch {
             combine(
                 repository.observeSpecies(), repository.observeAbilities(), repository.observeMoves(),
@@ -60,6 +74,21 @@ class PokemonCollectionViewModel(private val repository: CatalogRoomRepository) 
                 ) }
             } catch (exception: Exception) {
                 reportError(exception.message ?: "Catalog synchronization failed")
+            }
+        }
+    }
+
+    /** Saves the Pokémon and its selected moves atomically; Room's Flow refreshes userPokemon. */
+    fun addPokemon(pokemon: PokemonEntity, moveIds: List<Int>) {
+        if (_state.value.savingPokemon) return
+        _state.update { it.copy(savingPokemon = true, savePokemonError = null) }
+        viewModelScope.launch {
+            try {
+                userRepository.savePokemon(pokemon.copy(id = 0), moveIds)
+            } catch (exception: Exception) {
+                _state.update { it.copy(savePokemonError = exception.message ?: "Could not save Pokémon") }
+            } finally {
+                _state.update { it.copy(savingPokemon = false) }
             }
         }
     }

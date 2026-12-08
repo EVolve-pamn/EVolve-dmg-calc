@@ -8,12 +8,17 @@ import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.model.Gender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.Flow
 
 /** User-owned Pokémon, teams and box data stay separate from the downloadable base catalog. */
 class UserDataRepository(
     private val userDao: UserDataDao,
     private val catalogDao: CatalogDao,
 ) {
+    /** Emits the user's Pokémon whenever the Room table changes. */
+    fun observePokemon(): Flow<List<PokemonEntity>> = userDao.observePokemon()
+
     suspend fun savePokemon(pokemon: PokemonEntity, moveIds: List<Int>): Int = withContext(Dispatchers.IO) {
         require(pokemon.level in 1..100) { "Pokémon level must be between 1 and 100" }
         require(pokemon.nickname.isNotBlank()) { "Pokémon nickname cannot be empty" }

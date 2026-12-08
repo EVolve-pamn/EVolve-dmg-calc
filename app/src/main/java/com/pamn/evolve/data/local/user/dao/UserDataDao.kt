@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDataDao {
+    @Query("SELECT * FROM pokemon ORDER BY id DESC") fun observePokemon(): Flow<List<PokemonEntity>>
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertPokemon(pokemon: PokemonEntity): Long
     @Update suspend fun updatePokemon(pokemon: PokemonEntity): Int
     @Delete suspend fun deletePokemon(pokemon: PokemonEntity)
