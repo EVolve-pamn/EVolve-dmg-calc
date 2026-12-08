@@ -8,7 +8,6 @@ import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.model.Gender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 
 /** User-owned Pokémon, teams and box data stay separate from the downloadable base catalog. */
@@ -16,10 +15,29 @@ class UserDataRepository(
     private val userDao: UserDataDao,
     private val catalogDao: CatalogDao,
 ) {
+    data class PokemonEditData(val pokemon: PokemonEntity, val moveIds: List<Int>)
+
     /** Emits the user's Pokémon whenever the Room table changes. */
     fun observePokemon(): Flow<List<PokemonEntity>> = userDao.observePokemon()
 
+    suspend fun getPokemonForEdit(id: Int): PokemonEditData? = withContext(Dispatchers.IO) {
+        val pokemon = userDao.getPokemon(id) ?: return@withContext null
+        PokemonEditData(pokemon, userDao.getPokemonMoveIds(id))
+    }
+
     suspend fun savePokemon(pokemon: PokemonEntity, moveIds: List<Int>): Int = withContext(Dispatchers.IO) {
+        require(pokemon.id == 0) { "New Pokémon must not have an existing id" }
+        validatePokemon(pokemon, moveIds)
+        userDao.savePokemonWithMoves(pokemon, moveIds)
+    }
+
+    suspend fun updatePokemon(pokemon: PokemonEntity, moveIds: List<Int>): Int = withContext(Dispatchers.IO) {
+        require(pokemon.id > 0) { "An existing Pokémon id is required" }
+        validatePokemon(pokemon, moveIds)
+        userDao.updatePokemonWithMoves(pokemon, moveIds)
+    }
+
+    private suspend fun validatePokemon(pokemon: PokemonEntity, moveIds: List<Int>) {
         require(pokemon.level in 1..100) { "Pokémon level must be between 1 and 100" }
         require(pokemon.nickname.isNotBlank()) { "Pokémon nickname cannot be empty" }
         require(moveIds.size in 1..4 && moveIds.distinct().size == moveIds.size) { "A Pokémon must have one to four different moves" }
@@ -34,7 +52,6 @@ class UserDataRepository(
         require(pokemon.gender.name in userDao.possibleGenders(pokemon.speciesId)) { "Gender is not available for this species" }
         val learnset = userDao.learnset(pokemon.speciesId).toSet()
         require(moveIds.all { it in learnset }) { "Every selected move must belong to this species' learnset" }
-        userDao.savePokemonWithMoves(pokemon, moveIds)
     }
 
     suspend fun createTeam(name: String): Long = withContext(Dispatchers.IO) {

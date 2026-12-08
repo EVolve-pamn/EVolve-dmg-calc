@@ -35,6 +35,9 @@ data class CollectionState(
     val userPokemonError: String? = null,
     val savingPokemon: Boolean = false,
     val savePokemonError: String? = null,
+    val editingPokemon: UserDataRepository.PokemonEditData? = null,
+    val loadingPokemonForEdit: Boolean = false,
+    val editPokemonLoadError: String? = null,
 )
 
 class PokemonCollectionViewModel(
@@ -84,7 +87,12 @@ class PokemonCollectionViewModel(
         _state.update { it.copy(savingPokemon = true, savePokemonError = null) }
         viewModelScope.launch {
             try {
-                userRepository.savePokemon(pokemon.copy(id = 0), moveIds)
+                if (pokemon.id == 0) {
+                    userRepository.savePokemon(pokemon, moveIds)
+                } else {
+                    userRepository.updatePokemon(pokemon, moveIds)
+                    _state.update { it.copy(editingPokemon = null) }
+                }
             } catch (exception: Exception) {
                 _state.update { it.copy(savePokemonError = exception.message ?: "Could not save Pokémon") }
             } finally {
@@ -92,6 +100,25 @@ class PokemonCollectionViewModel(
             }
         }
     }
+
+    fun loadPokemonForEdit(id: Int) {
+        if (_state.value.loadingPokemonForEdit || _state.value.savingPokemon) return
+        _state.update { it.copy(loadingPokemonForEdit = true, editPokemonLoadError = null, editingPokemon = null, savePokemonError = null) }
+        viewModelScope.launch {
+            try {
+                val data = userRepository.getPokemonForEdit(id)
+                _state.update {
+                    it.copy(editingPokemon = data, editPokemonLoadError = if (data == null) "No se encontró el Pokémon." else null)
+                }
+            } catch (exception: Exception) {
+                _state.update { it.copy(editPokemonLoadError = exception.message ?: "No se pudo cargar el Pokémon") }
+            } finally {
+                _state.update { it.copy(loadingPokemonForEdit = false) }
+            }
+        }
+    }
+
+    fun cancelEditing() = _state.update { it.copy(editingPokemon = null, editPokemonLoadError = null, savePokemonError = null) }
 
     fun refresh(tab: CatalogTab) {
         if (progress(tab).loading) return

@@ -45,7 +45,10 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
             item {
                 Text("Mi colección", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
                 Text("${state.userPokemon.size} Pokémon guardados", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = { showForm = !showForm }, enabled = state.species.isNotEmpty()) {
+                Button(onClick = {
+                    viewModel.cancelEditing()
+                    showForm = !showForm
+                }, enabled = state.species.isNotEmpty()) {
                     Text(if (showForm) "Cerrar formulario" else "Añadir Pokémon")
                 }
                 if (state.species.isEmpty()) {
@@ -53,7 +56,9 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                     state.pokemonProgress.error?.let { Text("No se pudo cargar el catálogo: $it", color = MaterialTheme.colorScheme.error) }
                 }
                 state.userPokemonError?.let { Text("Error leyendo la colección: $it", color = MaterialTheme.colorScheme.error) }
-                if (showForm && state.species.isNotEmpty()) {
+                if (state.loadingPokemonForEdit) CircularProgressIndicator()
+                state.editPokemonLoadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if ((showForm || state.editingPokemon != null) && state.species.isNotEmpty()) {
                     AddPokemonForm(
                         species = state.species,
                         abilities = state.abilities,
@@ -63,6 +68,7 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                         onAdd = { pokemon, moveIds -> viewModel.addPokemon(pokemon, moveIds) },
                         saving = state.savingPokemon,
                         error = state.savePokemonError,
+                        initialData = state.editingPokemon,
                     )
                 }
                 Text("Pokémon guardados", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
@@ -75,6 +81,10 @@ fun PokemonCollectionScreen(viewModel: PokemonCollectionViewModel) {
                         Text(pokemon.nickname, style = MaterialTheme.typography.titleMedium)
                         Text("${state.species.firstOrNull { it.id == pokemon.speciesId }?.name ?: "Especie #${pokemon.speciesId}"} · Nivel ${pokemon.level}")
                         Text("${state.abilities.firstOrNull { it.id == pokemon.abilityId }?.name ?: "Habilidad #${pokemon.abilityId}"} · ${state.natures.firstOrNull { it.id == pokemon.natureId }?.name ?: "Naturaleza #${pokemon.natureId}"}")
+                        Button(onClick = {
+                            showForm = false
+                            viewModel.loadPokemonForEdit(pokemon.id)
+                        }) { Text("Editar") }
                     }
                 }
             }
@@ -92,8 +102,10 @@ private fun AddPokemonForm(
     onAdd: (PokemonEntity, List<Int>) -> Unit,
     saving: Boolean,
     error: String?,
+    initialData: com.pamn.evolve.data.repository.UserDataRepository.PokemonEditData?,
 ) {
-    var chosenSpeciesId by remember { mutableStateOf<Int?>(null) }
+    val initialPokemon = initialData?.pokemon
+    var chosenSpeciesId by remember(initialData) { mutableStateOf<Int?>(initialPokemon?.speciesId) }
     val selectedSpecies = species.firstOrNull { it.id == chosenSpeciesId }
     val selectedAbilities = abilities.filter { it.name in selectedSpecies?.abilities.orEmpty() }
     val validGenders = selectedSpecies?.possibleGenders.orEmpty().mapNotNull { value ->
@@ -104,22 +116,22 @@ private fun AddPokemonForm(
             else -> null
         }
     }.distinct()
-    var nickname by remember { mutableStateOf("") }
-    var level by remember { mutableStateOf("50") }
-    var abilityId by remember { mutableStateOf<Int?>(null) }
-    var natureId by remember { mutableStateOf<Int?>(null) }
-    var itemId by remember { mutableStateOf<Int?>(null) }
-    var gender by remember { mutableStateOf<Gender?>(null) }
-    var moveIds by remember { mutableStateOf(emptySet<Int>()) }
-    var ivs by remember { mutableStateOf(Stats(31, 31, 31, 31, 31, 31)) }
-    var evs by remember { mutableStateOf(Stats()) }
+    var nickname by remember(initialData) { mutableStateOf(initialPokemon?.nickname.orEmpty()) }
+    var level by remember(initialData) { mutableStateOf(initialPokemon?.level?.toString() ?: "50") }
+    var abilityId by remember(initialData) { mutableStateOf(initialPokemon?.abilityId) }
+    var natureId by remember(initialData) { mutableStateOf(initialPokemon?.natureId) }
+    var itemId by remember(initialData) { mutableStateOf(initialPokemon?.itemId) }
+    var gender by remember(initialData) { mutableStateOf(initialPokemon?.gender) }
+    var moveIds by remember(initialData) { mutableStateOf(initialData?.moveIds.orEmpty().toSet()) }
+    var ivs by remember(initialData) { mutableStateOf(initialPokemon?.ivs ?: Stats(31, 31, 31, 31, 31, 31)) }
+    var evs by remember(initialData) { mutableStateOf(initialPokemon?.evs ?: Stats()) }
     val ivValues = listOf(ivs.hp, ivs.atk, ivs.def, ivs.spa, ivs.spd, ivs.spe)
     val evValues = listOf(evs.hp, evs.atk, evs.def, evs.spa, evs.spd, evs.spe)
     val evTotal = evValues.sum()
     val statsAreValid = ivValues.all { it in 0..31 } && evValues.all { it in 0..252 } && evTotal <= 510
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text("Nuevo Pokémon", style = MaterialTheme.typography.titleLarge)
+        Text(if (initialPokemon == null) "Nuevo Pokémon" else "Editar Pokémon", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(nickname, { nickname = it }, label = { Text("Apodo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("Si lo dejas vacío, usaremos el nombre de la especie.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(level, { level = it.filter(Char::isDigit).take(3) }, label = { Text("Nivel (1–100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -174,6 +186,7 @@ private fun AddPokemonForm(
                 val selectedGender = checkNotNull(gender)
                 onAdd(
                     PokemonEntity(
+                        id = initialPokemon?.id ?: 0,
                         nickname = nickname.trim().ifBlank { selected.name }, level = level.toInt(), speciesId = selected.id,
                         abilityId = checkNotNull(abilityId), itemId = itemId, natureId = checkNotNull(natureId),
                         gender = selectedGender, ivs = ivs, evs = evs,
@@ -182,7 +195,7 @@ private fun AddPokemonForm(
                 )
                 nickname = ""
             },
-        ) { Text(if (saving) "Guardando…" else "Guardar Pokémon") }
+        ) { Text(if (saving) "Guardando…" else if (initialPokemon == null) "Guardar Pokémon" else "Guardar cambios") }
     }
 }
 

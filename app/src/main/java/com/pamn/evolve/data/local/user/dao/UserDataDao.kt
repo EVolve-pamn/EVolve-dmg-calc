@@ -23,6 +23,7 @@ interface UserDataDao {
     @Delete suspend fun deletePokemon(pokemon: PokemonEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun savePokemonMoves(moves: List<PokemonMoveCrossRef>)
     @Query("DELETE FROM pokemon_moves WHERE pokemonId = :pokemonId") suspend fun clearPokemonMoves(pokemonId: Int)
+    @Query("SELECT moveId FROM pokemon_moves WHERE pokemonId = :pokemonId ORDER BY slot") suspend fun getPokemonMoveIds(pokemonId: Int): List<Int>
 
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertTeam(team: TeamEntity): Long
     @Delete suspend fun deleteTeam(team: TeamEntity)
@@ -68,6 +69,17 @@ interface UserDataDao {
         clearPokemonMoves(pokemonId)
         if (moveIds.isNotEmpty()) savePokemonMoves(moveIds.mapIndexed { slot, moveId -> PokemonMoveCrossRef(pokemonId, moveId, slot) })
         return pokemonId
+    }
+
+    @Transaction
+    suspend fun updatePokemonWithMoves(pokemon: PokemonEntity, moveIds: List<Int>): Int {
+        require(pokemon.id > 0) { "An existing Pokémon id is required" }
+        check(updatePokemon(pokemon) == 1) { "Pokémon was not found" }
+        clearPokemonMoves(pokemon.id)
+        if (moveIds.isNotEmpty()) {
+            savePokemonMoves(moveIds.mapIndexed { slot, moveId -> PokemonMoveCrossRef(pokemon.id, moveId, slot) })
+        }
+        return pokemon.id
     }
 
     @Transaction
