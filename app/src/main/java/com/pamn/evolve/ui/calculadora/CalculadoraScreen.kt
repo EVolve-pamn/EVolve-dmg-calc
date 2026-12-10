@@ -3,6 +3,8 @@ package com.pamn.evolve.ui.calculadora
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,50 +19,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.pamn.evolve.data.repository.CatalogRoomRepository
+import com.pamn.evolve.data.repository.UserDataRepository
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.theme.EVolveTheme
 
-data class MovimientoCalculadora(
-    val nombre: String,
-    val tipoNombre: String,
-    val tipoColor: Color,
-    val categoria: String,
-    val potencia: String,
-    val stab: String
-)
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculadoraScreen(
-    modifier: Modifier = Modifier
-) {
-    var atacanteNombre by remember { mutableStateOf("Garchomp") }
-    var defensorNombre by remember { mutableStateOf("Excadrill") }
-
-    // Movimientos de muestra
-    val movimientosSample = remember {
-        listOf(
-            MovimientoCalculadora("Terremoto", "TIERRA", Color(0xFFE2BF65), "Físico", "100", "STAB ×1,5"),
-            MovimientoCalculadora("Garra Dragón", "DRAGÓN", Color(0xFF6F35FC), "Físico", "80", "STAB ×1,5"),
-            MovimientoCalculadora("Roca Afilada", "ROCA", Color(0xFFB6A136), "Físico", "100", "STAB ×1,0"),
-            MovimientoCalculadora("Danza Espada", "NORMAL", Color(0xFFA8A878), "Estado", "0", "Aumento +2 Atq")
-        )
+    modifier: Modifier = Modifier,
+    userRepository: UserDataRepository? = null,
+    catalogRepository: CatalogRoomRepository? = null,
+    viewModel: CalculadoraViewModel = if (userRepository != null && catalogRepository != null) {
+        viewModel(factory = CalculadoraViewModel.provideFactory(userRepository, catalogRepository))
+    } else {
+        viewModel()
     }
-    var selectedMoveIndex by remember { mutableIntStateOf(0) }
-    var isMoveDropdownExpanded by remember { mutableStateOf(false) }
+) {
+    val uiState by viewModel.uiState.collectAsState()
 
-    // Estados de condiciones de combate
-    var climaSeleccionado by remember { mutableStateOf("Ninguno") }
-    var estadoAtacante by remember { mutableStateOf("Normal") }
-    var estadoDefensor by remember { mutableStateOf("Normal") }
-    var boostAtaque by remember { mutableStateOf("0") }
-    var boostDefensa by remember { mutableStateOf("0") }
-    var esGolpeCritico by remember { mutableStateOf(false) }
+    var isMoveDropdownExpanded by remember { mutableStateOf(false) }
 
     val climas = listOf("Ninguno", "Sol", "Lluvia", "Tormenta Arena", "Nieve")
     val estados = listOf("Normal", "Quemado", "Paralizado", "Envenenado")
     val boosts = listOf("-1", "0", "+1", "+2")
 
-    val selectedMove = movimientosSample[selectedMoveIndex]
+    val atacante = uiState.atacante
+    val defensor = uiState.defensor
+    val selectedMove = uiState.movimientosAtacante.getOrNull(uiState.selectedMoveIndex)
+    val damageResult = uiState.damageResult
 
     Column(
         modifier = modifier
@@ -87,7 +76,7 @@ fun CalculadoraScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { /* Cambiar Atacante */ }) {
+                    TextButton(onClick = { viewModel.setAtacanteSheetOpen(true) }) {
                         Text(
                             text = "Cambiar atacante ›",
                             color = Color.White,
@@ -95,7 +84,7 @@ fun CalculadoraScreen(
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    TextButton(onClick = { /* Cambiar Defensor */ }) {
+                    TextButton(onClick = { viewModel.setDefensorSheetOpen(true) }) {
                         Text(
                             text = "Cambiar defensor ›",
                             color = Color.White,
@@ -107,7 +96,7 @@ fun CalculadoraScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Defensor Arriba (Excadrill)
+                // Defensor Arriba
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -117,26 +106,29 @@ fun CalculadoraScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = defensorNombre,
+                            text = defensor?.apodo ?: defensor?.nombre ?: "Sin Defensor",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "Nv. 50",
+                            text = if (defensor != null) "Nv. ${defensor.nivel}" else "--",
                             fontSize = 13.sp,
                             color = Color(0xFFA1A1AA)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TipoChip(nombre = "Tierra", color = Color(0xFFE2BF65))
-                            TipoChip(nombre = "Acero", color = Color(0xFFB7B7CE))
+                            defensor?.tipos?.forEach { tipo ->
+                                TipoChip(nombre = tipo.nombre, color = tipo.color)
+                            }
                         }
                     }
 
                     // Sprite Defensor con elipse oscura en la base
                     Box(
                         contentAlignment = Alignment.BottomCenter,
-                        modifier = Modifier.size(110.dp)
+                        modifier = Modifier
+                            .size(110.dp)
+                            .clickable { viewModel.setDefensorSheetOpen(true) }
                     ) {
                         Box(
                             modifier = Modifier
@@ -145,17 +137,19 @@ fun CalculadoraScreen(
                                 .clip(CircleShape)
                                 .background(Color(0xFF22252C))
                         )
-                        AsyncImage(
-                            model = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/530.png",
-                            contentDescription = defensorNombre,
-                            modifier = Modifier.size(96.dp)
-                        )
+                        if (defensor != null) {
+                            AsyncImage(
+                                model = defensor.spriteUrl,
+                                contentDescription = defensor.nombre,
+                                modifier = Modifier.size(96.dp)
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Atacante Abajo (Garchomp)
+                // Atacante Abajo
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -164,7 +158,9 @@ fun CalculadoraScreen(
                     // Sprite Atacante con elipse oscura en la base
                     Box(
                         contentAlignment = Alignment.BottomCenter,
-                        modifier = Modifier.size(110.dp)
+                        modifier = Modifier
+                            .size(110.dp)
+                            .clickable { viewModel.setAtacanteSheetOpen(true) }
                     ) {
                         Box(
                             modifier = Modifier
@@ -173,11 +169,13 @@ fun CalculadoraScreen(
                                 .clip(CircleShape)
                                 .background(Color(0xFF22252C))
                         )
-                        AsyncImage(
-                            model = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/445.png",
-                            contentDescription = atacanteNombre,
-                            modifier = Modifier.size(96.dp)
-                        )
+                        if (atacante != null) {
+                            AsyncImage(
+                                model = atacante.spriteUrl,
+                                contentDescription = atacante.nombre,
+                                modifier = Modifier.size(96.dp)
+                            )
+                        }
                     }
 
                     Column(
@@ -185,19 +183,20 @@ fun CalculadoraScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = atacanteNombre,
+                            text = atacante?.apodo ?: atacante?.nombre ?: "Sin Atacante",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "Nv. 50",
+                            text = if (atacante != null) "Nv. ${atacante.nivel}" else "--",
                             fontSize = 13.sp,
                             color = Color(0xFFA1A1AA)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TipoChip(nombre = "Dragón", color = Color(0xFF6F35FC))
-                            TipoChip(nombre = "Tierra", color = Color(0xFFE2BF65))
+                            atacante?.tipos?.forEach { tipo ->
+                                TipoChip(nombre = tipo.nombre, color = tipo.color)
+                            }
                         }
                     }
                 }
@@ -214,19 +213,19 @@ fun CalculadoraScreen(
         ) {
             Column {
                 Text(
-                    text = "168–200 PS",
+                    text = damageResult?.damageRangeText ?: "0 PS",
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
                 )
                 Text(
-                    text = "77,4–92,2 % · low–high roll",
+                    text = damageResult?.percentRangeText ?: "0,0 % · Sin cálculo",
                     fontSize = 13.sp,
                     color = Color(0xFF71717A)
                 )
             }
 
-            // Insignia 2HKO
+            // Insignia KO
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
@@ -236,13 +235,13 @@ fun CalculadoraScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "2HKO",
+                        text = damageResult?.koBadgeTitle ?: "--",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
-                        text = "100 % seguro",
+                        text = damageResult?.koBadgeSubtitle ?: "--",
                         fontSize = 12.sp,
                         color = Color(0xFFA1A1AA)
                     )
@@ -255,7 +254,11 @@ fun CalculadoraScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .clickable { isMoveDropdownExpanded = true },
+                .clickable {
+                    if (uiState.movimientosAtacante.isNotEmpty()) {
+                        isMoveDropdownExpanded = true
+                    }
+                },
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -268,38 +271,45 @@ fun CalculadoraScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Punto de color del tipo
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(selectedMove.tipoColor)
-                        )
-                        Text(
-                            text = selectedMove.nombre,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF18181B)
-                        )
-                    }
+                    if (selectedMove != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(selectedMove.tipoColor)
+                            )
+                            Text(
+                                text = selectedMove.nombre,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF18181B)
+                            )
+                        }
 
-                    Column(
-                        horizontalAlignment = Alignment.End
-                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = "${selectedMove.tipoNombre} · ${selectedMove.categoria}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF71717A)
+                            )
+                            Text(
+                                text = "Potencia ${selectedMove.potencia} · ${selectedMove.stab}",
+                                fontSize = 11.sp,
+                                color = Color(0xFFA1A1AA)
+                            )
+                        }
+                    } else {
                         Text(
-                            text = "${selectedMove.tipoNombre} · ${selectedMove.categoria}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = "Sin movimientos disponibles",
+                            fontSize = 14.sp,
                             color = Color(0xFF71717A)
-                        )
-                        Text(
-                            text = "Potencia ${selectedMove.potencia} · ${selectedMove.stab}",
-                            fontSize = 11.sp,
-                            color = Color(0xFFA1A1AA)
                         )
                     }
 
@@ -316,7 +326,7 @@ fun CalculadoraScreen(
                     expanded = isMoveDropdownExpanded,
                     onDismissRequest = { isMoveDropdownExpanded = false }
                 ) {
-                    movimientosSample.forEachIndexed { index, mov ->
+                    uiState.movimientosAtacante.forEachIndexed { index, mov ->
                         DropdownMenuItem(
                             text = {
                                 Row(
@@ -333,7 +343,7 @@ fun CalculadoraScreen(
                                 }
                             },
                             onClick = {
-                                selectedMoveIndex = index
+                                viewModel.seleccionarMovimiento(index)
                                 isMoveDropdownExpanded = false
                             }
                         )
@@ -370,10 +380,10 @@ fun CalculadoraScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         climas.forEach { clima ->
-                            val isSel = climaSeleccionado == clima
+                            val isSel = uiState.climaSeleccionado == clima
                             FilterChip(
                                 selected = isSel,
-                                onClick = { climaSeleccionado = clima },
+                                onClick = { viewModel.setClima(clima) },
                                 label = { Text(clima, fontSize = 11.sp) },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -395,10 +405,10 @@ fun CalculadoraScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         estados.forEach { est ->
-                            val isSel = estadoAtacante == est
+                            val isSel = uiState.estadoAtacante == est
                             FilterChip(
                                 selected = isSel,
-                                onClick = { estadoAtacante = est },
+                                onClick = { viewModel.setEstadoAtacante(est) },
                                 label = { Text(est, fontSize = 11.sp) },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -420,10 +430,10 @@ fun CalculadoraScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         estados.forEach { est ->
-                            val isSel = estadoDefensor == est
+                            val isSel = uiState.estadoDefensor == est
                             FilterChip(
                                 selected = isSel,
-                                onClick = { estadoDefensor = est },
+                                onClick = { viewModel.setEstadoDefensor(est) },
                                 label = { Text(est, fontSize = 11.sp) },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -446,10 +456,10 @@ fun CalculadoraScreen(
                     Text(text = "Ataque (Atacante)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         boosts.forEach { b ->
-                            val isSel = boostAtaque == b
+                            val isSel = uiState.boostAtaque == b
                             FilterChip(
                                 selected = isSel,
-                                onClick = { boostAtaque = b },
+                                onClick = { viewModel.setBoostAtaque(b) },
                                 label = { Text(b, fontSize = 11.sp) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -472,10 +482,10 @@ fun CalculadoraScreen(
                     Text(text = "Defensa (Defensor)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         boosts.forEach { b ->
-                            val isSel = boostDefensa == b
+                            val isSel = uiState.boostDefensa == b
                             FilterChip(
                                 selected = isSel,
-                                onClick = { boostDefensa = b },
+                                onClick = { viewModel.setBoostDefensa(b) },
                                 label = { Text(b, fontSize = 11.sp) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -497,8 +507,8 @@ fun CalculadoraScreen(
                 ) {
                     Text(text = "Golpe crítico", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF18181B))
                     Switch(
-                        checked = esGolpeCritico,
-                        onCheckedChange = { esGolpeCritico = it },
+                        checked = uiState.esGolpeCritico,
+                        onCheckedChange = { viewModel.setGolpeCritico(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = Color(0xFFFF6B2B)
@@ -509,6 +519,148 @@ fun CalculadoraScreen(
         }
 
         Spacer(modifier = Modifier.height(32.dp))
+    }
+
+    // Modal Bottom Sheet para Seleccionar Atacante
+    if (uiState.isAtacanteSheetOpen) {
+        PokemonSelectionSheet(
+            title = "Seleccionar Atacante desde la Caja",
+            pokemonList = uiState.userBoxList,
+            onSelect = { pokemon ->
+                viewModel.seleccionarAtacante(pokemon)
+            },
+            onDismiss = { viewModel.setAtacanteSheetOpen(false) }
+        )
+    }
+
+    // Modal Bottom Sheet para Seleccionar Defensor
+    if (uiState.isDefensorSheetOpen) {
+        PokemonSelectionSheet(
+            title = "Seleccionar Defensor desde la Caja",
+            pokemonList = uiState.userBoxList,
+            onSelect = { pokemon ->
+                viewModel.seleccionarDefensor(pokemon)
+            },
+            onDismiss = { viewModel.setDefensorSheetOpen(false) }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PokemonSelectionSheet(
+    title: String,
+    pokemonList: List<PokemonCajaUiItem>,
+    onSelect: (PokemonCajaUiItem) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFFF5F5F7)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.7f)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF18181B)
+            )
+
+            if (pokemonList.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No tienes Pokémon en tu caja. Añade Pokémon desde la sección 'Mi caja' para usarlos en la calculadora.",
+                        fontSize = 14.sp,
+                        color = Color(0xFF71717A),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(pokemonList, key = { it.id }) { pokemon ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onSelect(pokemon) },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFFF0F0F2)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AsyncImage(
+                                        model = pokemon.spriteUrl,
+                                        contentDescription = pokemon.nombre,
+                                        modifier = Modifier.size(44.dp)
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (pokemon.apodo.isNotBlank()) pokemon.apodo else pokemon.nombre,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF18181B)
+                                        )
+                                        Text(
+                                            text = "Nv. ${pokemon.nivel}",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF71717A)
+                                        )
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        pokemon.tipos.forEach { tipo ->
+                                            TipoChip(nombre = tipo.nombre, color = tipo.color)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,0 +1,354 @@
+package com.pamn.evolve.ui.calculadora
+
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.pamn.evolve.data.AbilityEntry
+import com.pamn.evolve.data.HeldItemEntry
+import com.pamn.evolve.data.MoveEntry
+import com.pamn.evolve.data.NatureEntry
+import com.pamn.evolve.data.PokemonSpecies
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
+import com.pamn.evolve.data.repository.CatalogRoomRepository
+import com.pamn.evolve.data.repository.UserDataRepository
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class CalculadoraUiState(
+    val userBoxList: List<PokemonCajaUiItem> = emptyList(),
+    val atacante: PokemonCajaUiItem? = null,
+    val defensor: PokemonCajaUiItem? = null,
+    val movimientosAtacante: List<MovimientoCalculadora> = emptyList(),
+    val selectedMoveIndex: Int = 0,
+    val climaSeleccionado: String = "Ninguno",
+    val estadoAtacante: String = "Normal",
+    val estadoDefensor: String = "Normal",
+    val boostAtaque: String = "0",
+    val boostDefensa: String = "0",
+    val esGolpeCritico: Boolean = false,
+    val damageResult: DamageResult? = null,
+    val isAtacanteSheetOpen: Boolean = false,
+    val isDefensorSheetOpen: Boolean = false
+)
+
+class CalculadoraViewModel(
+    private val userRepository: UserDataRepository? = null,
+    private val catalogRepository: CatalogRoomRepository? = null
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CalculadoraUiState())
+    val uiState: StateFlow<CalculadoraUiState> = _uiState.asStateFlow()
+
+    private var speciesCache: List<PokemonSpecies> = emptyList()
+    private var abilitiesCache: List<AbilityEntry> = emptyList()
+    private var movesCache: List<MoveEntry> = emptyList()
+    private var itemsCache: List<HeldItemEntry> = emptyList()
+    private var naturesCache: List<NatureEntry> = emptyList()
+    private var userPokemonCache: List<PokemonEntity> = emptyList()
+    private var moveIdsCache: Map<Int, List<Int>> = emptyMap()
+
+    init {
+        if (userRepository != null && catalogRepository != null) {
+            initRoomData()
+        } else {
+            initSampleData()
+        }
+    }
+
+    private fun initRoomData() {
+        val catRepo = requireNotNull(catalogRepository)
+        val userRepo = requireNotNull(userRepository)
+
+        viewModelScope.launch {
+            combine(
+                catRepo.observeSpecies(),
+                catRepo.observeAbilities(),
+                catRepo.observeMoves(),
+                catRepo.observeItems(),
+                catRepo.observeNatures()
+            ) { species, abilities, moves, items, natures ->
+                speciesCache = species
+                abilitiesCache = abilities
+                movesCache = moves
+                itemsCache = items
+                naturesCache = natures
+
+                refreshCalculadoraData()
+            }.collect {}
+        }
+
+        viewModelScope.launch {
+            userRepo.observePokemon().collect { entities ->
+                userPokemonCache = entities
+                val newMoveIdsMap = mutableMapOf<Int, List<Int>>()
+                for (entity in entities) {
+                    val editData = userRepo.getPokemonForEdit(entity.id)
+                    if (editData != null) {
+                        newMoveIdsMap[entity.id] = editData.moveIds
+                    }
+                }
+                moveIdsCache = newMoveIdsMap
+
+                refreshCalculadoraData()
+            }
+        }
+    }
+
+    private fun refreshCalculadoraData() {
+        val boxList = userPokemonCache.map { entity ->
+            val moveIds = moveIdsCache[entity.id] ?: emptyList()
+            entity.toPokemonCajaUiItem(
+                speciesList = speciesCache,
+                abilitiesList = abilitiesCache,
+                naturesList = naturesCache,
+                itemsList = itemsCache,
+                movesList = movesCache,
+                moveIds = moveIds
+            )
+        }
+
+        val currentAtacante = _uiState.value.atacante
+        val currentDefensor = _uiState.value.defensor
+
+        val newAtacante = if (currentAtacante != null) {
+            boxList.find { it.id == currentAtacante.id } ?: boxList.firstOrNull()
+        } else {
+            boxList.firstOrNull()
+        }
+
+        val newDefensor = if (currentDefensor != null) {
+            boxList.find { it.id == currentDefensor.id } ?: (if (boxList.size > 1) boxList[1] else boxList.firstOrNull())
+        } else {
+            if (boxList.size > 1) boxList[1] else boxList.firstOrNull()
+        }
+
+        _uiState.update { current ->
+            current.copy(
+                userBoxList = boxList,
+                atacante = newAtacante,
+                defensor = newDefensor
+            )
+        }
+
+        updateAtacanteMovesAndRecalculate()
+    }
+
+    private fun updateAtacanteMovesAndRecalculate() {
+        val atacante = _uiState.value.atacante ?: run {
+            recalculateDamage()
+            return
+        }
+
+        val moveIds = atacante.moveIds
+        val moveCalcList = moveIds.mapNotNull { id ->
+            movesCache.find { it.id == id }?.let { moveEntry ->
+                val isStab = atacante.tipos.any { it.nombre.equals(moveEntry.type, ignoreCase = true) }
+                val stabStr = if (isStab) "STAB ×1,5" else "STAB ×1,0"
+                MovimientoCalculadora(
+                    nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
+                    tipoNombre = moveEntry.type.uppercase(),
+                    tipoColor = parsePokemonTipo(moveEntry.type).color,
+                    categoria = if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Físico" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Especial" else "Estado",
+                    potencia = (moveEntry.power ?: 0).toString(),
+                    stab = stabStr
+                )
+            }
+        }
+
+        _uiState.update { current ->
+            current.copy(
+                movimientosAtacante = moveCalcList,
+                selectedMoveIndex = if (moveCalcList.isNotEmpty()) current.selectedMoveIndex.coerceIn(0, moveCalcList.size - 1) else 0
+            )
+        }
+
+        recalculateDamage()
+    }
+
+    private fun recalculateDamage() {
+        val state = _uiState.value
+        val atacante = state.atacante
+        val defensor = state.defensor
+
+        if (atacante == null || defensor == null) {
+            _uiState.update { it.copy(damageResult = null) }
+            return
+        }
+
+        val speciesAtacante = speciesCache.find { it.id == atacante.speciesId }
+        val speciesDefensor = speciesCache.find { it.id == defensor.speciesId }
+
+        val natureAtacante = naturesCache.find { it.id == atacante.natureId }
+        val natureDefensor = naturesCache.find { it.id == defensor.natureId }
+
+        val baseAtacante = speciesAtacante?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
+        val baseDefensor = speciesDefensor?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
+
+        val statsAtacante = DamageCalculator.calculateStats(baseAtacante, atacante.nivel, atacante.ivs, atacante.evs, natureAtacante)
+        val statsDefensor = DamageCalculator.calculateStats(baseDefensor, defensor.nivel, defensor.ivs, defensor.evs, natureDefensor)
+
+        val atacanteTypes = speciesAtacante?.types ?: atacante.tipos.map { it.nombre }
+        val defensorTypes = speciesDefensor?.types ?: defensor.tipos.map { it.nombre }
+
+        val selectedMoveCalc = state.movimientosAtacante.getOrNull(state.selectedMoveIndex)
+        val selectedMoveEntry = movesCache.find { move ->
+            move.name.equals(selectedMoveCalc?.nombre, ignoreCase = true)
+        }
+
+        val moveType = selectedMoveEntry?.type ?: selectedMoveCalc?.tipoNombre ?: "normal"
+        val moveCategory = selectedMoveEntry?.damageCategory ?: selectedMoveCalc?.categoria ?: "physical"
+        val movePower = selectedMoveEntry?.power ?: selectedMoveCalc?.potencia?.toIntOrNull() ?: 0
+
+        val atkBoostInt = state.boostAtaque.toIntOrNull() ?: 0
+        val defBoostInt = state.boostDefensa.toIntOrNull() ?: 0
+
+        val result = DamageCalculator.calculateDamage(
+            attackerLevel = atacante.nivel,
+            attackerStats = statsAtacante,
+            attackerTypes = atacanteTypes,
+            attackerStatus = state.estadoAtacante,
+            attackerAtkBoost = atkBoostInt,
+            defenderStats = statsDefensor,
+            defenderTypes = defensorTypes,
+            defenderDefBoost = defBoostInt,
+            moveType = moveType,
+            moveCategory = moveCategory,
+            movePower = movePower,
+            clima = state.climaSeleccionado,
+            esGolpeCritico = state.esGolpeCritico
+        )
+
+        _uiState.update { it.copy(damageResult = result) }
+    }
+
+    private fun initSampleData() {
+        val sampleAtacante = PokemonCajaUiItem(
+            id = 1,
+            numeroPokedex = "#0445",
+            nombre = "Garchomp",
+            nivel = 50,
+            genero = "Macho",
+            tipos = listOf(parsePokemonTipo("Dragon"), parsePokemonTipo("Ground")),
+            habilidad = "Piel tosca",
+            naturaleza = "Alegre",
+            notaStat = "31 IVs",
+            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/445.png"
+        )
+
+        val sampleDefensor = PokemonCajaUiItem(
+            id = 2,
+            numeroPokedex = "#0530",
+            nombre = "Excadrill",
+            nivel = 50,
+            genero = "Macho",
+            tipos = listOf(parsePokemonTipo("Ground"), parsePokemonTipo("Steel")),
+            habilidad = "Ímpetu arena",
+            naturaleza = "Firme",
+            notaStat = "31 IVs",
+            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/530.png"
+        )
+
+        val sampleMoves = listOf(
+            MovimientoCalculadora("Terremoto", "TIERRA", Color(0xFFE2BF65), "Físico", "100", "STAB ×1,5"),
+            MovimientoCalculadora("Garra Dragón", "DRAGÓN", Color(0xFF6F35FC), "Físico", "80", "STAB ×1,5"),
+            MovimientoCalculadora("Roca Afilada", "ROCA", Color(0xFFB6A136), "Físico", "100", "STAB ×1,0"),
+            MovimientoCalculadora("Danza Espada", "NORMAL", Color(0xFFA8A878), "Estado", "0", "Aumento +2 Atq")
+        )
+
+        val sampleResult = DamageResult(
+            minDamage = 168,
+            maxDamage = 200,
+            minPercent = 77.4,
+            maxPercent = 92.2,
+            stabMultiplier = 1.5,
+            typeEffectiveness = 2.0,
+            koBadgeTitle = "2HKO",
+            koBadgeSubtitle = "100 % seguro",
+            damageRangeText = "168–200 PS",
+            percentRangeText = "77,4–92,2 % · low–high roll"
+        )
+
+        _uiState.update {
+            it.copy(
+                userBoxList = listOf(sampleAtacante, sampleDefensor),
+                atacante = sampleAtacante,
+                defensor = sampleDefensor,
+                movimientosAtacante = sampleMoves,
+                damageResult = sampleResult
+            )
+        }
+    }
+
+    fun seleccionarAtacante(pokemon: PokemonCajaUiItem) {
+        _uiState.update { it.copy(atacante = pokemon, isAtacanteSheetOpen = false) }
+        updateAtacanteMovesAndRecalculate()
+    }
+
+    fun seleccionarDefensor(pokemon: PokemonCajaUiItem) {
+        _uiState.update { it.copy(defensor = pokemon, isDefensorSheetOpen = false) }
+        recalculateDamage()
+    }
+
+    fun seleccionarMovimiento(index: Int) {
+        _uiState.update { it.copy(selectedMoveIndex = index) }
+        recalculateDamage()
+    }
+
+    fun setClima(clima: String) {
+        _uiState.update { it.copy(climaSeleccionado = clima) }
+        recalculateDamage()
+    }
+
+    fun setEstadoAtacante(estado: String) {
+        _uiState.update { it.copy(estadoAtacante = estado) }
+        recalculateDamage()
+    }
+
+    fun setEstadoDefensor(estado: String) {
+        _uiState.update { it.copy(estadoDefensor = estado) }
+        recalculateDamage()
+    }
+
+    fun setBoostAtaque(boost: String) {
+        _uiState.update { it.copy(boostAtaque = boost) }
+        recalculateDamage()
+    }
+
+    fun setBoostDefensa(boost: String) {
+        _uiState.update { it.copy(boostDefensa = boost) }
+        recalculateDamage()
+    }
+
+    fun setGolpeCritico(critico: Boolean) {
+        _uiState.update { it.copy(esGolpeCritico = critico) }
+        recalculateDamage()
+    }
+
+    fun setAtacanteSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(isAtacanteSheetOpen = open) }
+    }
+
+    fun setDefensorSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(isDefensorSheetOpen = open) }
+    }
+
+    companion object {
+        fun provideFactory(
+            userRepository: UserDataRepository,
+            catalogRepository: CatalogRoomRepository
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return CalculadoraViewModel(userRepository, catalogRepository) as T
+            }
+        }
+    }
+}
