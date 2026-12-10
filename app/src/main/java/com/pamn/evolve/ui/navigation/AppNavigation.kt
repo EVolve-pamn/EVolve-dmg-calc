@@ -96,6 +96,8 @@ fun AppNavigation(
         is AppScreen.Editar -> {
             EditarPokemonScreen(
                 pokemon = screen.pokemon,
+                userRepository = userRepository,
+                catalogRepository = catalogRepository,
                 onBack = { currentScreen = AppScreen.Main },
                 onGuardar = { updatedPokemon ->
                     viewModel.actualizarPokemon(updatedPokemon)
