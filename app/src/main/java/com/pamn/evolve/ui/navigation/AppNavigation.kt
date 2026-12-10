@@ -20,6 +20,7 @@ import com.pamn.evolve.ui.caja.CajaViewModel
 import com.pamn.evolve.ui.caja.EditarPokemonScreen
 import com.pamn.evolve.ui.caja.MiCajaScreen
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.calculadora.CalculadoraScreen
 import com.pamn.evolve.ui.components.EvolveBottomBar
 import com.pamn.evolve.ui.equipos.EquiposScreen
 import com.pamn.evolve.ui.theme.EVolveTheme
@@ -76,7 +77,9 @@ fun AppNavigation(
                             modifier = Modifier.fillMaxSize(),
                             onCloseClick = { selectedTab = 0 }
                         )
-                        2 -> TempScreen(title = "Calculadora")
+                        2 -> CalculadoraScreen(
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
