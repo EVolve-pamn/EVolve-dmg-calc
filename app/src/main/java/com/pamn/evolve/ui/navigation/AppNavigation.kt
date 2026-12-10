@@ -78,7 +78,9 @@ fun AppNavigation(
                             onCloseClick = { selectedTab = 0 }
                         )
                         2 -> CalculadoraScreen(
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            userRepository = userRepository,
+                            catalogRepository = catalogRepository
                         )
                     }
                 }

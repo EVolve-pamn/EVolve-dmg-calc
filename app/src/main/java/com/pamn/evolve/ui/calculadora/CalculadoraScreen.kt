@@ -125,7 +125,7 @@ fun CalculadoraScreen(
 
                     // Sprite Defensor con elipse oscura en la base
                     Box(
-                        contentAlignment = Alignment.BottomCenter,
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(110.dp)
                             .clickable { viewModel.setDefensorSheetOpen(true) }
@@ -136,13 +136,24 @@ fun CalculadoraScreen(
                                 .height(22.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF22252C))
+                                .align(Alignment.BottomCenter)
                         )
-                        if (defensor != null) {
+                        if (defensor != null && defensor.spriteUrl.isNotBlank()) {
                             AsyncImage(
                                 model = defensor.spriteUrl,
                                 contentDescription = defensor.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF27272A)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            }
                         }
                     }
                 }
@@ -157,7 +168,7 @@ fun CalculadoraScreen(
                 ) {
                     // Sprite Atacante con elipse oscura en la base
                     Box(
-                        contentAlignment = Alignment.BottomCenter,
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(110.dp)
                             .clickable { viewModel.setAtacanteSheetOpen(true) }
@@ -168,13 +179,24 @@ fun CalculadoraScreen(
                                 .height(22.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF22252C))
+                                .align(Alignment.BottomCenter)
                         )
-                        if (atacante != null) {
+                        if (atacante != null && atacante.spriteUrl.isNotBlank()) {
                             AsyncImage(
                                 model = atacante.spriteUrl,
                                 contentDescription = atacante.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF27272A)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            }
                         }
                     }
 
@@ -621,11 +643,23 @@ fun PokemonSelectionSheet(
                                         .background(Color(0xFFF0F0F2)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    AsyncImage(
-                                        model = pokemon.spriteUrl,
-                                        contentDescription = pokemon.nombre,
-                                        modifier = Modifier.size(44.dp)
-                                    )
+                                    if (pokemon.spriteUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = pokemon.spriteUrl,
+                                            contentDescription = pokemon.nombre,
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFD4D4D8)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("?", color = Color.DarkGray, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
 
                                 Column(

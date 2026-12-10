@@ -163,10 +163,14 @@ class CalculadoraViewModel(
             }
         }
 
+        val firstAttackingMoveIndex = moveCalcList.indexOfFirst { (it.potencia.toIntOrNull() ?: 0) > 0 }.let {
+            if (it >= 0) it else 0
+        }
+
         _uiState.update { current ->
             current.copy(
                 movimientosAtacante = moveCalcList,
-                selectedMoveIndex = if (moveCalcList.isNotEmpty()) current.selectedMoveIndex.coerceIn(0, moveCalcList.size - 1) else 0
+                selectedMoveIndex = if (moveCalcList.isNotEmpty()) firstAttackingMoveIndex else 0
             )
         }
 
@@ -240,7 +244,7 @@ class CalculadoraViewModel(
             habilidad = "Piel tosca",
             naturaleza = "Alegre",
             notaStat = "31 IVs",
-            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/445.png"
+            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"
         )
 
         val sampleDefensor = PokemonCajaUiItem(
