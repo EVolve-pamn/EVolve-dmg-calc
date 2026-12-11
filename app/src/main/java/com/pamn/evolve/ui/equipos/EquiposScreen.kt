@@ -9,8 +9,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,17 +21,68 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.BackArrowIcon
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.calculadora.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
+
+data class AttackerTypeInfo(
+    val nombreEs: String,
+    val nombreEn: String,
+    val color: Color
+)
+
+val allTypesList = listOf(
+    AttackerTypeInfo("Normal", "normal", Color(0xFFA8A878)),
+    AttackerTypeInfo("Fuego", "fire", Color(0xFFEE8130)),
+    AttackerTypeInfo("Agua", "water", Color(0xFF6390F0)),
+    AttackerTypeInfo("Planta", "grass", Color(0xFF7AC74C)),
+    AttackerTypeInfo("Eléctrico", "electric", Color(0xFFF7D02C)),
+    AttackerTypeInfo("Hielo", "ice", Color(0xFF96D9D6)),
+    AttackerTypeInfo("Lucha", "fighting", Color(0xFFC22E28)),
+    AttackerTypeInfo("Veneno", "poison", Color(0xFFA33EA1)),
+    AttackerTypeInfo("Tierra", "ground", Color(0xFFE2BF65)),
+    AttackerTypeInfo("Volador", "flying", Color(0xFFA98FF3)),
+    AttackerTypeInfo("Psíquico", "psychic", Color(0xFFF95587)),
+    AttackerTypeInfo("Bicho", "bug", Color(0xFFA6B91A)),
+    AttackerTypeInfo("Roca", "rock", Color(0xFFB6A136)),
+    AttackerTypeInfo("Fantasma", "ghost", Color(0xFF735797)),
+    AttackerTypeInfo("Dragón", "dragon", Color(0xFF6F35FC)),
+    AttackerTypeInfo("Siniestro", "dark", Color(0xFF705746)),
+    AttackerTypeInfo("Acero", "steel", Color(0xFFB7B7CE)),
+    AttackerTypeInfo("Hada", "fairy", Color(0xFFD685AD))
+)
+
+fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
+    "planta", "grass" -> "grass"
+    "veneno", "poison" -> "poison"
+    "fuego", "fire" -> "fire"
+    "agua", "water" -> "water"
+    "volador", "flying" -> "flying"
+    "eléctrico", "electrico", "electric" -> "electric"
+    "lucha", "fighting" -> "fighting"
+    "acero", "steel" -> "steel"
+    "roca", "rock" -> "rock"
+    "siniestro", "dark" -> "dark"
+    "psíquico", "psiquico", "psychic" -> "psychic"
+    "hada", "fairy" -> "fairy"
+    "fantasma", "ghost" -> "ghost"
+    "normal" -> "normal"
+    "bicho", "bug" -> "bug"
+    "dragón", "dragon" -> "dragon"
+    "hielo", "ice" -> "ice"
+    "tierra", "ground" -> "ground"
+    else -> name.lowercase()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -304,10 +357,10 @@ fun EquipoDetalleView(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Fila de pestañas ("Equipo", "Debilidades", "Cobertura") con subrayado naranja en "Equipo"
+        // Fila de pestañas ("Equipo", "Debilidades", "Cobertura") con subrayado naranja en la activa
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             tabs.forEachIndexed { idx, tabTitle ->
                 val isSelected = selectedTabIndex == idx
@@ -339,219 +392,242 @@ fun EquipoDetalleView(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Cabecera: "Tu equipo" + "X/6 Pokémon"
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Tu equipo",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF18181B)
-            )
-            Text(
-                text = "${team.pokemonList.size} / 6 Pokémon",
-                fontSize = 13.sp,
-                color = Color(0xFF71717A),
-                fontWeight = FontWeight.Medium
-            )
-        }
+        when (selectedTabIndex) {
+            0 -> {
+                // Pestaña "Equipo"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Tu equipo",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF18181B)
+                    )
+                    Text(
+                        text = "${team.pokemonList.size} / 6 Pokémon",
+                        fontSize = 13.sp,
+                        color = Color(0xFF71717A),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
 
-        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-        // Cuadrícula 2 columnas para miembros del equipo (tarjetas blancas)
-        val teamMembers = team.pokemonList
-        val showAddSlot = teamMembers.size < 6
-        val totalGridItems = teamMembers.size + (if (showAddSlot) 1 else 0)
+                val teamMembers = team.pokemonList
+                val showAddSlot = teamMembers.size < 6
+                val totalGridItems = teamMembers.size + (if (showAddSlot) 1 else 0)
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(totalGridItems) { idx ->
-                if (idx < teamMembers.size) {
-                    val poke = teamMembers[idx]
-                    val slotFormatted = String.format(java.util.Locale.US, "%02d", idx + 1)
-                    var isMenuExpanded by remember { mutableStateOf(false) }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(totalGridItems) { idx ->
+                        if (idx < teamMembers.size) {
+                            val poke = teamMembers[idx]
+                            val slotFormatted = String.format(java.util.Locale.US, "%02d", idx + 1)
+                            var isMenuExpanded by remember { mutableStateOf(false) }
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
+                            Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Box(
+                                Column(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFFF0F0F2)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    AsyncImage(
-                                        model = poke.spriteUrl,
-                                        contentDescription = poke.nombre,
-                                        modifier = Modifier.size(40.dp)
-                                    )
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = slotFormatted,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFA1A1AA)
-                                    )
-                                    Box {
-                                        IconButton(
-                                            onClick = { isMenuExpanded = true },
-                                            modifier = Modifier.size(28.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFFF0F0F2)),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text("⋮", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF71717A))
-                                        }
-                                        DropdownMenu(
-                                            expanded = isMenuExpanded,
-                                            onDismissRequest = { isMenuExpanded = false }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("Quitar del equipo", color = Color.Red) },
-                                                onClick = {
-                                                    isMenuExpanded = false
-                                                    onRemovePokemon(poke.id)
-                                                }
+                                            AsyncImage(
+                                                model = poke.spriteUrl,
+                                                contentDescription = poke.nombre,
+                                                modifier = Modifier.size(40.dp)
                                             )
                                         }
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = slotFormatted,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFA1A1AA)
+                                            )
+                                            Box {
+                                                IconButton(
+                                                    onClick = { isMenuExpanded = true },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Text("⋮", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF71717A))
+                                                }
+                                                DropdownMenu(
+                                                    expanded = isMenuExpanded,
+                                                    onDismissRequest = { isMenuExpanded = false }
+                                                ) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Quitar del equipo", color = Color.Red) },
+                                                        onClick = {
+                                                            isMenuExpanded = false
+                                                            onRemovePokemon(poke.id)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                }
-                            }
 
-                            Text(
-                                text = if (poke.apodo.isNotBlank()) poke.apodo else poke.nombre,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF18181B),
-                                maxLines = 1
-                            )
+                                    Text(
+                                        text = if (poke.apodo.isNotBlank()) poke.apodo else poke.nombre,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF18181B),
+                                        maxLines = 1
+                                    )
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                poke.tipos.forEach { tipo ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(tipo.color)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = tipo.nombre,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            }
-
-                            Text(
-                                text = "Objeto: ${poke.item ?: "Sin objeto"}",
-                                fontSize = 11.sp,
-                                color = Color(0xFF71717A),
-                                maxLines = 1
-                            )
-
-                            Text(
-                                text = "Habilidad: ${poke.habilidad}",
-                                fontSize = 11.sp,
-                                color = Color(0xFF71717A),
-                                maxLines = 1
-                            )
-
-                            // 4 Movimientos reales en barras oscuras
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                poke.movimientos.take(4).forEach { mov ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFF18181B))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        poke.tipos.forEach { tipo ->
                                             Box(
                                                 modifier = Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(mov.colorTipo)
-                                            )
-                                            Text(
-                                                text = mov.nombre,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                maxLines = 1
-                                            )
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(tipo.color)
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = tipo.nombre,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White
+                                                )
+                                            }
                                         }
+                                    }
+
+                                    Text(
+                                        text = "Objeto: ${poke.item ?: "Sin objeto"}",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF71717A),
+                                        maxLines = 1
+                                    )
+
+                                    Text(
+                                        text = "Habilidad: ${poke.habilidad}",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF71717A),
+                                        maxLines = 1
+                                    )
+
+                                    // 4 Movimientos reales en barras oscuras
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        poke.movimientos.take(4).forEach { mov ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Color(0xFF18181B))
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(mov.colorTipo)
+                                                    )
+                                                    Text(
+                                                        text = mov.nombre,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { onEditarPokemonClick(poke) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 36.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                                        contentPadding = PaddingValues(vertical = 4.dp)
+                                    ) {
+                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
                             }
-
-                            Button(
-                                onClick = { onEditarPokemonClick(poke) },
+                        } else {
+                            // Tarjeta "+ Añadir del PC"
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 36.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                                contentPadding = PaddingValues(vertical = 4.dp)
+                                    .height(180.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color(0xFFE4E4E7), RoundedCornerShape(16.dp))
+                                    .clickable { isAddSheetOpen = true },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
                             ) {
-                                Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF6B2B))
+                                        Text("Añadir del PC", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
+                                    }
+                                }
                             }
                         }
                     }
-                } else {
-                    // Tarjeta "+ Añadir del PC"
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, Color(0xFFE4E4E7), RoundedCornerShape(16.dp))
-                            .clickable { isAddSheetOpen = true },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF6B2B))
-                                Text("Añadir del PC", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
-                            }
-                        }
-                    }
+                }
+            }
+            1 -> {
+                // Pestaña "Debilidades"
+                DebilidadesTabContent(team = team)
+            }
+            2 -> {
+                // Pestaña "Cobertura"
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cobertura ofensiva en desarrollo",
+                        fontSize = 14.sp,
+                        color = Color(0xFF71717A),
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -659,6 +735,281 @@ fun EquipoDetalleView(
 }
 
 @Composable
+fun DebilidadesTabContent(team: EquipoConPokemonUi) {
+    val teamMembers = team.pokemonList
+
+    if (teamMembers.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Añade Pokémon al equipo para analizar sus debilidades.",
+                fontSize = 14.sp,
+                color = Color(0xFF71717A)
+            )
+        }
+        return
+    }
+
+    // Matriz de 18 tipos
+    val matrix = allTypesList.map { atkType ->
+        val multipliers = teamMembers.map { poke ->
+            val memberTypesEn = poke.tipos.map { mapSpanishTypeToEnglish(it.nombre) }
+            DamageCalculator.getTotalTypeEffectiveness(atkType.nombreEn, memberTypesEn)
+        }
+        val weakCount = multipliers.count { it >= 2.0 }
+        Triple(atkType, multipliers, weakCount)
+    }
+
+    val maxWeakCount = matrix.maxOfOrNull { it.third } ?: 0
+    val topWeakItems = if (maxWeakCount >= 2) {
+        matrix.filter { it.third == maxWeakCount }
+    } else emptyList()
+
+    val topWeakText = if (topWeakItems.isNotEmpty()) {
+        val names = topWeakItems.joinToString(" y ") { it.first.nombreEs }
+        "$names · $maxWeakCount/${teamMembers.size} débiles"
+    } else {
+        "Equipo equilibrado sin debilidades críticas"
+    }
+
+    val topSubtitle = if (topWeakItems.isNotEmpty()) {
+        "Revisa estas amenazas antes de combatir."
+    } else {
+        "No hay debilidades acumuladas en tu equipo."
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Tarjeta negra superior (#111318)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = topWeakText,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = topSubtitle,
+                    fontSize = 13.sp,
+                    color = Color(0xFFA1A1AA)
+                )
+            }
+        }
+
+        // Leyenda
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF111318))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("×2", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Text("débil", fontSize = 12.sp, color = Color(0xFF71717A))
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFFFF5722))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("×4", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Text("muy débil", fontSize = 12.sp, color = Color(0xFF71717A))
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("—", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA1A1AA))
+                    Text("sin debilidad", fontSize = 12.sp, color = Color(0xFF71717A))
+                }
+            }
+        }
+
+        // Tabla matriz (Tarjeta blanca redondeada 20.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+            ) {
+                // Cabecera de la tabla
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Tipo",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF71717A),
+                        modifier = Modifier.width(72.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        teamMembers.forEach { poke ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                AsyncImage(
+                                    model = poke.spriteUrl,
+                                    contentDescription = poke.nombre,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Text(
+                                    text = (if (poke.apodo.isNotBlank()) poke.apodo else poke.nombre).take(3).replaceFirstChar { it.uppercase() },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF18181B)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Total",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF18181B),
+                        modifier = Modifier.width(44.dp),
+                        textAlign = TextAlign.End
+                    )
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E4E7))
+
+                // 18 filas
+                matrix.forEachIndexed { rowIndex, (atkType, mults, weakCount) ->
+                    val isAlt = rowIndex % 2 == 1
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (isAlt) Color(0xFFF8F9FA) else Color.White)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(72.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(atkType.color)
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = atkType.nombreEs,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            mults.forEach { mult ->
+                                Box(
+                                    modifier = Modifier.width(28.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    when {
+                                        mult >= 4.0 -> {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(Color(0xFFFF5722))
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("×4", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        mult >= 2.0 -> {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(Color(0xFF111318))
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("×2", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        else -> {
+                                            Text("—", fontSize = 12.sp, color = Color(0xFFA1A1AA))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        val isHighWeak = weakCount >= 3
+                        Text(
+                            text = "$weakCount/${teamMembers.size}",
+                            fontSize = 12.sp,
+                            fontWeight = if (isHighWeak) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isHighWeak) Color(0xFFFF5722) else Color(0xFF18181B),
+                            modifier = Modifier.width(44.dp),
+                            textAlign = TextAlign.End
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun EquipoCardRealItem(
     equipo: EquipoConPokemonUi,
     isSelected: Boolean,
@@ -731,7 +1082,7 @@ fun EquipoCardRealItem(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Fila de miniaturas de Pokémon del equipo
+            // Fila de miniaturas de Pokémon del equipo con AsyncImage de Coil
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
