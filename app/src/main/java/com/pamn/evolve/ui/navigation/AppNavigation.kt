@@ -75,6 +75,8 @@ fun AppNavigation(
                         )
                         1 -> EquiposScreen(
                             modifier = Modifier.fillMaxSize(),
+                            userRepository = userRepository,
+                            catalogRepository = catalogRepository,
                             onCloseClick = { selectedTab = 0 }
                         )
                         2 -> CalculadoraScreen(
