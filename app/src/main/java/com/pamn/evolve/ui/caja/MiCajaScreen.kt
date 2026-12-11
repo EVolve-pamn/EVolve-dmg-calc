@@ -34,6 +34,7 @@ fun MiCajaScreen(
     onAnadirClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var pendingDeletePokemonId by remember { mutableStateOf<Int?>(null) }
 
     Box(
         modifier = modifier
@@ -195,7 +196,7 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Fila inferior de la tarjeta (Contador y Botón Editar)
+                        // Fila inferior de la tarjeta (Contador, Botón Eliminar y Botón Editar)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -215,21 +216,38 @@ fun MiCajaScreen(
                                 color = Color(0xFFA1A1AA)
                             )
 
-                            Button(
-                                onClick = { onEditarClick(selected) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                            ) {
-                                EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Editar",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { pendingDeletePokemonId = selected.id },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "Eliminar",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { onEditarClick(selected) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                ) {
+                                    EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Editar",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }
@@ -399,6 +417,31 @@ fun MiCajaScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18181B))
                     ) {
                         Text("Aceptar")
+                    }
+                }
+            )
+        }
+
+        if (pendingDeletePokemonId != null) {
+            val idToDelete = pendingDeletePokemonId!!
+            AlertDialog(
+                onDismissRequest = { pendingDeletePokemonId = null },
+                title = { Text("¿Eliminar Pokémon?", fontWeight = FontWeight.Bold) },
+                text = { Text("¿Seguro que quieres eliminar a este Pokémon de tu PC? Esta acción no se puede deshacer.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.eliminarPokemon(idToDelete)
+                            pendingDeletePokemonId = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                    ) {
+                        Text("Eliminar", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeletePokemonId = null }) {
+                        Text("Cancelar", color = Color(0xFF71717A))
                     }
                 }
             )

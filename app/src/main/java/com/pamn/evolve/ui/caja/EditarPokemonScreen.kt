@@ -2,6 +2,7 @@ package com.pamn.evolve.ui.caja
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,7 +72,7 @@ fun EditarPokemonScreen(
     var selectedNatureName by remember { mutableStateOf(pokemon.naturaleza) }
     var selectedItemName by remember { mutableStateOf(pokemon.item ?: "Sin objeto") }
 
-    // Equipped moves (list of move IDs, up to 4)
+    // Equipped moves (list of move IDs, fixed 4 slots)
     var equippedMoveIds by remember { mutableStateOf(pokemon.moveIds.distinct().take(4)) }
 
     // EVs state
@@ -91,7 +92,7 @@ fun EditarPokemonScreen(
     var activeMoveSlotIndex by remember { mutableStateOf<Int?>(null) }
     var moveSearchQuery by remember { mutableStateOf("") }
 
-    // Collect catalog data from Room
+    // Collect catalog data & saved Room data for this pokemon
     LaunchedEffect(pokemon.id) {
         if (catalogRepository != null) {
             combine(
@@ -101,12 +102,26 @@ fun EditarPokemonScreen(
                 catalogRepository.observeNatures(),
                 catalogRepository.observeItems()
             ) { speciesList, movesList, abilitiesList, naturesList, itemsList ->
-                val foundSpecies = speciesList.find { it.id == pokemon.speciesId || it.id == pokemon.id }
+                // ALWAYS lookup species by pokemon.speciesId, NEVER by pokemon.id
+                val foundSpecies = speciesList.find { it.id == pokemon.speciesId }
                 species = foundSpecies
                 catalogMoves = movesList
                 catalogAbilities = abilitiesList
                 catalogNatures = naturesList
                 catalogItems = itemsList
+
+                if (userRepository != null) {
+                    val editData = userRepository.getPokemonForEdit(pokemon.id)
+                    if (editData != null) {
+                        val savedAbilityName = abilitiesList.find { it.id == editData.pokemon.abilityId }?.name
+                        if (savedAbilityName != null) {
+                            selectedAbilityName = savedAbilityName
+                        }
+                        if (editData.moveIds.isNotEmpty()) {
+                            equippedMoveIds = editData.moveIds.distinct().take(4)
+                        }
+                    }
+                }
 
                 if (equippedMoveIds.isEmpty()) {
                     val resolvedIds = pokemon.movimientos.mapNotNull { uiMove ->
@@ -115,6 +130,14 @@ fun EditarPokemonScreen(
                     if (resolvedIds.isNotEmpty()) {
                         equippedMoveIds = resolvedIds
                     }
+                }
+
+                // Ensure 4 move slots are filled with species learnset if < 4
+                if (equippedMoveIds.size < 4 && foundSpecies != null) {
+                    val learnsetMoveIds = foundSpecies.moves.mapNotNull { moveName ->
+                        movesList.find { it.name.equals(moveName, ignoreCase = true) }?.id
+                    }.filter { it !in equippedMoveIds }
+                    equippedMoveIds = (equippedMoveIds + learnsetMoveIds).distinct().take(4)
                 }
             }.collect {}
         }
@@ -329,7 +352,7 @@ fun EditarPokemonScreen(
                 }
             }
 
-            // SECCIÓN 2 - Movimientos (ANTES de datos competitivos)
+            // SECCIÓN 2 - Movimientos (4 slots fijos activos)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -354,7 +377,7 @@ fun EditarPokemonScreen(
                             color = Color(0xFF18181B)
                         )
                         Text(
-                            text = "${equippedMoveIds.size} / 4",
+                            text = "4 / 4",
                             fontSize = 13.sp,
                             color = Color(0xFF71717A)
                         )
@@ -412,7 +435,7 @@ fun EditarPokemonScreen(
                                         )
                                     } else {
                                         Text(
-                                            text = "+ Añadir movimiento a Slot ${slotIndex + 1}",
+                                            text = "+ Cambiar ataque Slot ${slotIndex + 1}",
                                             fontSize = 13.sp,
                                             color = Color(0xFF71717A),
                                             fontWeight = FontWeight.Medium
@@ -426,169 +449,184 @@ fun EditarPokemonScreen(
             }
 
             // SECCIÓN 3 - Datos competitivos con mini-desplegables
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+            key(pokemon.id, species?.id) {
+                val speciesAbilityNames = species?.abilities ?: listOf(selectedAbilityName)
+                val availableAbilities = if (speciesAbilityNames.isNotEmpty()) {
+                    catalogAbilities.filter { ab -> speciesAbilityNames.any { it.equals(ab.name, ignoreCase = true) } }
+                } else {
+                    catalogAbilities
+                }
+                val abilityDisplayNames = if (availableAbilities.isNotEmpty()) {
+                    availableAbilities.map { it.name }
+                } else if (speciesAbilityNames.isNotEmpty()) {
+                    speciesAbilityNames
+                } else {
+                    listOf(selectedAbilityName)
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Text(
-                        text = "Datos competitivos",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF18181B)
-                    )
-
-                    // 1. Mini-desplegable Habilidad
-                    val speciesAbilityNames = species?.abilities ?: listOf(selectedAbilityName)
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = selectedAbilityName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Habilidad") },
-                            trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isAbilityDropdownExpanded = true },
-                            enabled = false,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                disabledTextColor = Color(0xFF18181B),
-                                disabledBorderColor = Color(0xFFE4E4E7),
-                                disabledLabelColor = Color(0xFF71717A)
-                            ),
-                            shape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            text = "Datos competitivos",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF18181B)
                         )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clickable { isAbilityDropdownExpanded = true }
-                        )
-                        DropdownMenu(
-                            expanded = isAbilityDropdownExpanded,
-                            onDismissRequest = { isAbilityDropdownExpanded = false }
-                        ) {
-                            speciesAbilityNames.forEach { abName ->
-                                DropdownMenuItem(
-                                    text = { Text(abName) },
-                                    onClick = {
-                                        selectedAbilityName = abName
-                                        isAbilityDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
 
-                    // 2. Mini-desplegable Naturaleza
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        fun formatNatureDisplay(nature: NatureEntry?): String {
-                            if (nature == null) return selectedNatureName
-                            val inc = formatStatShort(nature.increasedStat)
-                            val dec = formatStatShort(nature.decreasedStat)
-                            return if (inc != null && dec != null && inc != dec) {
-                                "${nature.name} (+$inc, -$dec)"
-                            } else {
-                                "${nature.name} (Neutra)"
-                            }
-                        }
-
-                        val currentNatureDisplay = formatNatureDisplay(selectedNatureObj)
-
-                        OutlinedTextField(
-                            value = currentNatureDisplay,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Naturaleza") },
-                            trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isNatureDropdownExpanded = true },
-                            enabled = false,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                disabledTextColor = Color(0xFF18181B),
-                                disabledBorderColor = Color(0xFFE4E4E7),
-                                disabledLabelColor = Color(0xFF71717A)
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clickable { isNatureDropdownExpanded = true }
-                        )
-                        DropdownMenu(
-                            expanded = isNatureDropdownExpanded,
-                            onDismissRequest = { isNatureDropdownExpanded = false }
-                        ) {
-                            val naturesListToDisplay = if (catalogNatures.isNotEmpty()) catalogNatures else listOf(
-                                NatureEntry(1, "Firme", "attack", "special-attack"),
-                                NatureEntry(2, "Modesta", "special-attack", "attack"),
-                                NatureEntry(3, "Alegre", "speed", "special-attack"),
-                                NatureEntry(4, "Miedosa", "speed", "attack"),
-                                NatureEntry(5, "Rara", null, null)
+                        // 1. Mini-desplegable Habilidad de la especie real
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = selectedAbilityName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Habilidad") },
+                                trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isAbilityDropdownExpanded = true },
+                                enabled = false,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    disabledTextColor = Color(0xFF18181B),
+                                    disabledBorderColor = Color(0xFFE4E4E7),
+                                    disabledLabelColor = Color(0xFF71717A)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
                             )
-                            naturesListToDisplay.forEach { nat ->
-                                DropdownMenuItem(
-                                    text = { Text(formatNatureDisplay(nat)) },
-                                    onClick = {
-                                        selectedNatureName = nat.name
-                                        isNatureDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // 3. Mini-desplegable Objeto equipado
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = selectedItemName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Objeto equipado") },
-                            trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isItemDropdownExpanded = true },
-                            enabled = false,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                disabledTextColor = Color(0xFF18181B),
-                                disabledBorderColor = Color(0xFFE4E4E7),
-                                disabledLabelColor = Color(0xFF71717A)
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clickable { isItemDropdownExpanded = true }
-                        )
-                        DropdownMenu(
-                            expanded = isItemDropdownExpanded,
-                            onDismissRequest = { isItemDropdownExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Sin objeto") },
-                                onClick = {
-                                    selectedItemName = "Sin objeto"
-                                    isItemDropdownExpanded = false
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { isAbilityDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = isAbilityDropdownExpanded,
+                                onDismissRequest = { isAbilityDropdownExpanded = false }
+                            ) {
+                                abilityDisplayNames.forEach { abName ->
+                                    DropdownMenuItem(
+                                        text = { Text(abName) },
+                                        onClick = {
+                                            selectedAbilityName = abName
+                                            isAbilityDropdownExpanded = false
+                                        }
+                                    )
                                 }
+                            }
+                        }
+
+                        // 2. Mini-desplegable Naturaleza
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            fun formatNatureDisplay(nature: NatureEntry?): String {
+                                if (nature == null) return selectedNatureName
+                                val inc = formatStatShort(nature.increasedStat)
+                                val dec = formatStatShort(nature.decreasedStat)
+                                return if (inc != null && dec != null && inc != dec) {
+                                    "${nature.name} (+$inc, -$dec)"
+                                } else {
+                                    "${nature.name} (Neutra)"
+                                }
+                            }
+
+                            val currentNatureDisplay = formatNatureDisplay(selectedNatureObj)
+
+                            OutlinedTextField(
+                                value = currentNatureDisplay,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Naturaleza") },
+                                trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isNatureDropdownExpanded = true },
+                                enabled = false,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    disabledTextColor = Color(0xFF18181B),
+                                    disabledBorderColor = Color(0xFFE4E4E7),
+                                    disabledLabelColor = Color(0xFF71717A)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
                             )
-                            catalogItems.forEach { itemEntry ->
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { isNatureDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = isNatureDropdownExpanded,
+                                onDismissRequest = { isNatureDropdownExpanded = false }
+                            ) {
+                                val naturesListToDisplay = if (catalogNatures.isNotEmpty()) catalogNatures else listOf(
+                                    NatureEntry(1, "Firme", "attack", "special-attack"),
+                                    NatureEntry(2, "Modesta", "special-attack", "attack"),
+                                    NatureEntry(3, "Alegre", "speed", "special-attack"),
+                                    NatureEntry(4, "Miedosa", "speed", "attack"),
+                                    NatureEntry(5, "Rara", null, null)
+                                )
+                                naturesListToDisplay.forEach { nat ->
+                                    DropdownMenuItem(
+                                        text = { Text(formatNatureDisplay(nat)) },
+                                        onClick = {
+                                            selectedNatureName = nat.name
+                                            isNatureDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // 3. Mini-desplegable Objeto equipado
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = selectedItemName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Objeto equipado") },
+                                trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isItemDropdownExpanded = true },
+                                enabled = false,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    disabledTextColor = Color(0xFF18181B),
+                                    disabledBorderColor = Color(0xFFE4E4E7),
+                                    disabledLabelColor = Color(0xFF71717A)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { isItemDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = isItemDropdownExpanded,
+                                onDismissRequest = { isItemDropdownExpanded = false }
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text(itemEntry.name) },
+                                    text = { Text("Sin objeto") },
                                     onClick = {
-                                        selectedItemName = itemEntry.name
+                                        selectedItemName = "Sin objeto"
                                         isItemDropdownExpanded = false
                                     }
                                 )
+                                catalogItems.forEach { itemEntry ->
+                                    DropdownMenuItem(
+                                        text = { Text(itemEntry.name) },
+                                        onClick = {
+                                            selectedItemName = itemEntry.name
+                                            isItemDropdownExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -725,10 +763,9 @@ fun EditarPokemonScreen(
         }
     }
 
-    // Modal Bottom Sheet para Seleccionar Movimiento para un Slot
+    // Modal Bottom Sheet para Seleccionar Movimiento para un Slot (Filtrado al learnset de species)
     if (activeMoveSlotIndex != null) {
         val slotIndex = activeMoveSlotIndex!!
-        val currentSlotMoveId = equippedMoveIds.getOrNull(slotIndex)
 
         val speciesMoveNames = species?.moves ?: emptyList()
         val availableMovesForSpecies = if (speciesMoveNames.isNotEmpty()) {
@@ -769,21 +806,6 @@ fun EditarPokemonScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
                     )
-
-                    if (currentSlotMoveId != null && equippedMoveIds.size > 1) {
-                        TextButton(
-                            onClick = {
-                                val updated = equippedMoveIds.toMutableList()
-                                if (slotIndex < updated.size) {
-                                    updated.removeAt(slotIndex)
-                                    equippedMoveIds = updated
-                                }
-                                activeMoveSlotIndex = null
-                            }
-                        ) {
-                            Text("Quitar", color = Color.Red, fontWeight = FontWeight.Bold)
-                        }
-                    }
                 }
 
                 OutlinedTextField(
@@ -803,7 +825,7 @@ fun EditarPokemonScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No se encontraron movimientos disponibles.",
+                            text = "No se encontraron movimientos disponibles para esta especie.",
                             color = Color(0xFF71717A)
                         )
                     }
