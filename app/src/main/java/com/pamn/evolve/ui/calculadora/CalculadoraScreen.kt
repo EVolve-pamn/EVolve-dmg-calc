@@ -1,6 +1,7 @@
 package com.pamn.evolve.ui.calculadora
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,15 +41,12 @@ fun CalculadoraScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    var isMoveDropdownExpanded by remember { mutableStateOf(false) }
-
     val climas = listOf("Ninguno", "Sol", "Lluvia", "Tormenta Arena", "Nieve")
     val estados = listOf("Normal", "Quemado", "Paralizado", "Envenenado")
     val boosts = listOf("-1", "0", "+1", "+2")
 
     val atacante = uiState.atacante
     val defensor = uiState.defensor
-    val selectedMove = uiState.movimientosAtacante.getOrNull(uiState.selectedMoveIndex)
     val damageResult = uiState.damageResult
 
     Column(
@@ -271,104 +269,124 @@ fun CalculadoraScreen(
             }
         }
 
-        // 3. Selector de movimiento activo
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .clickable {
-                    if (uiState.movimientosAtacante.isNotEmpty()) {
-                        isMoveDropdownExpanded = true
-                    }
-                },
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        // 3. Cuadrícula 2x2 de movimientos reales del atacante con su daño ya calculado
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (selectedMove != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(selectedMove.tipoColor)
-                            )
-                            Text(
-                                text = selectedMove.nombre,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF18181B)
-                            )
-                        }
+            Text(
+                text = "Movimientos del atacante",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF18181B)
+            )
 
-                        Column(
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = "${selectedMove.tipoNombre} · ${selectedMove.categoria}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF71717A)
-                            )
-                            Text(
-                                text = "Potencia ${selectedMove.potencia} · ${selectedMove.stab}",
-                                fontSize = 11.sp,
-                                color = Color(0xFFA1A1AA)
-                            )
-                        }
-                    } else {
+            val movesCalculated = uiState.movimientosCalculados
+            if (movesCalculated.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "Sin movimientos disponibles",
+                            text = "Sin movimientos disponibles para el atacante",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A)
                         )
                     }
-
-                    Text(
-                        text = "v",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF71717A),
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
                 }
-
-                DropdownMenu(
-                    expanded = isMoveDropdownExpanded,
-                    onDismissRequest = { isMoveDropdownExpanded = false }
-                ) {
-                    uiState.movimientosAtacante.forEachIndexed { index, mov ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            } else {
+                val rows = movesCalculated.chunked(2)
+                rows.forEach { rowMoves ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowMoves.forEach { mov ->
+                            val isSelected = mov.index == uiState.selectedMoveIndex
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { viewModel.seleccionarMovimiento(mov.index) }
+                                    .then(
+                                        if (isSelected) Modifier.border(2.dp, Color(0xFFFF6B2B), RoundedCornerShape(16.dp))
+                                        else Modifier
+                                    ),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) Color(0xFF18181B) else Color.White
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(mov.tipoColor)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(mov.tipoColor)
+                                        )
+                                        Text(
+                                            text = mov.nombre,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color.White else Color(0xFF18181B),
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = mov.damageResult.damageRangeText,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color.White else Color(0xFF18181B)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(if (isSelected) Color(0xFF27272A) else Color(0xFFF0F0F2))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = mov.damageResult.koBadgeTitle,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected) Color.White else Color(0xFF18181B)
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = mov.damageResult.percentRangeText.substringBefore(" ·"),
+                                        fontSize = 11.sp,
+                                        color = if (isSelected) Color(0xFFA1A1AA) else Color(0xFF71717A)
                                     )
-                                    Text("${mov.nombre} (${mov.tipoNombre})")
                                 }
-                            },
-                            onClick = {
-                                viewModel.seleccionarMovimiento(index)
-                                isMoveDropdownExpanded = false
                             }
-                        )
+                        }
+                        if (rowMoves.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }

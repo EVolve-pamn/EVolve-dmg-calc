@@ -77,7 +77,9 @@ fun AppNavigation(
                             modifier = Modifier.fillMaxSize(),
                             userRepository = userRepository,
                             catalogRepository = catalogRepository,
-                            onCloseClick = { selectedTab = 0 }
+                            onEditarPokemonClick = { pokemon ->
+                                currentScreen = AppScreen.Editar(pokemon)
+                            }
                         )
                         2 -> CalculadoraScreen(
                             modifier = Modifier.fillMaxSize(),

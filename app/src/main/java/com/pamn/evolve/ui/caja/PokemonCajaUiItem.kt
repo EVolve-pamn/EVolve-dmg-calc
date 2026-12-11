@@ -205,9 +205,13 @@ fun PokemonCajaUiItem.toPokemonEntity(
     val matchedAbility = abilitiesList.find { it.name.equals(habilidad, ignoreCase = true) }?.id ?: abilityId
     val matchedItem = itemsList.find { it.name.equals(item, ignoreCase = true) }?.id ?: itemId
 
-    val matchedMoveIds = movimientos.mapNotNull { uiMove ->
-        movesList.find { it.name.equals(uiMove.nombre, ignoreCase = true) }?.id
-    }.ifEmpty { moveIds }
+    val matchedMoveIds = if (moveIds.isNotEmpty()) {
+        moveIds.distinct().take(4)
+    } else {
+        movimientos.mapNotNull { uiMove ->
+            movesList.find { it.name.equals(uiMove.nombre, ignoreCase = true) }?.id
+        }
+    }
 
     val finalNatureId = if (matchedNature > 0) matchedNature else (naturesList.firstOrNull()?.id ?: 1)
     val finalAbilityId = if (matchedAbility > 0) matchedAbility else (abilitiesList.firstOrNull()?.id ?: 1)

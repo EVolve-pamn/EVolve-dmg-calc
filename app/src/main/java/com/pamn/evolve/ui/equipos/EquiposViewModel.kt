@@ -35,7 +35,9 @@ data class EquiposUiState(
     val equiposList: List<EquipoConPokemonUi> = emptyList(),
     val userBoxList: List<PokemonCajaUiItem> = emptyList(),
     val selectedIndex: Int = 0,
+    val selectedTeamDetail: EquipoConPokemonUi? = null,
     val isCrearModalOpen: Boolean = false,
+    val isAddPokemonToTeamSheetOpen: Boolean = false,
     val pendingDeleteTeam: TeamEntity? = null,
     val pendingRemovePokemon: Pair<Int, Int>? = null
 )
@@ -140,9 +142,15 @@ class EquiposViewModel(
                 }
 
                 _uiState.update { current ->
+                    val currentDetail = current.selectedTeamDetail
+                    val updatedDetail = if (currentDetail != null) {
+                        equipoUiList.find { it.teamEntity.id == currentDetail.teamEntity.id } ?: currentDetail
+                    } else null
+
                     current.copy(
                         equiposList = equipoUiList,
-                        userBoxList = boxList
+                        userBoxList = boxList,
+                        selectedTeamDetail = updatedDetail
                     )
                 }
             }
@@ -192,8 +200,16 @@ class EquiposViewModel(
         _uiState.update { it.copy(selectedIndex = index) }
     }
 
+    fun selectTeamDetail(team: EquipoConPokemonUi?) {
+        _uiState.update { it.copy(selectedTeamDetail = team) }
+    }
+
     fun setCrearModalOpen(open: Boolean) {
         _uiState.update { it.copy(isCrearModalOpen = open) }
+    }
+
+    fun setAddPokemonToTeamSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(isAddPokemonToTeamSheetOpen = open) }
     }
 
     fun crearEquipo(nombre: String, selectedPokemonIds: List<Int>) {
@@ -205,6 +221,18 @@ class EquiposViewModel(
                     userRepo.addPokemonToTeam(teamId, pokeId)
                 }
                 _uiState.update { it.copy(isCrearModalOpen = false) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun addPokemonToTeam(teamId: Int, pokemonId: Int) {
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                userRepo.addPokemonToTeam(teamId, pokemonId)
+                _uiState.update { it.copy(isAddPokemonToTeamSheetOpen = false) }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -225,7 +253,13 @@ class EquiposViewModel(
         viewModelScope.launch {
             try {
                 userRepo.deleteTeam(team)
-                _uiState.update { it.copy(pendingDeleteTeam = null) }
+                _uiState.update {
+                    val wasDetail = it.selectedTeamDetail?.teamEntity?.id == team.id
+                    it.copy(
+                        pendingDeleteTeam = null,
+                        selectedTeamDetail = if (wasDetail) null else it.selectedTeamDetail
+                    )
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

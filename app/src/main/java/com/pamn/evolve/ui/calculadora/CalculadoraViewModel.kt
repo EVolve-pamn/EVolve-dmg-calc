@@ -22,11 +22,23 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class MovimientoCalculadoUi(
+    val index: Int,
+    val nombre: String,
+    val tipoNombre: String,
+    val tipoColor: Color,
+    val categoria: String,
+    val potencia: String,
+    val stab: String,
+    val damageResult: DamageResult
+)
+
 data class CalculadoraUiState(
     val userBoxList: List<PokemonCajaUiItem> = emptyList(),
     val atacante: PokemonCajaUiItem? = null,
     val defensor: PokemonCajaUiItem? = null,
     val movimientosAtacante: List<MovimientoCalculadora> = emptyList(),
+    val movimientosCalculados: List<MovimientoCalculadoUi> = emptyList(),
     val selectedMoveIndex: Int = 0,
     val climaSeleccionado: String = "Ninguno",
     val estadoAtacante: String = "Normal",
@@ -147,34 +159,42 @@ class CalculadoraViewModel(
             return
         }
 
-        val moveIds = atacante.moveIds
-        val moveCalcList = moveIds.mapNotNull { id ->
-            movesCache.find { it.id == id }?.let { moveEntry ->
-                val isStab = atacante.tipos.any { it.nombre.equals(moveEntry.type, ignoreCase = true) }
-                val stabStr = if (isStab) "STAB ×1,5" else "STAB ×1,0"
-                MovimientoCalculadora(
-                    nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
-                    tipoNombre = moveEntry.type.uppercase(),
-                    tipoColor = parsePokemonTipo(moveEntry.type).color,
-                    categoria = if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Físico" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Especial" else "Estado",
-                    potencia = (moveEntry.power ?: 0).toString(),
-                    stab = stabStr
+        viewModelScope.launch {
+            val userRepo = userRepository
+            val realMoveIds = if (userRepo != null) {
+                userRepo.getPokemonForEdit(atacante.id)?.moveIds ?: atacante.moveIds
+            } else {
+                atacante.moveIds
+            }
+
+            val moveCalcList = realMoveIds.mapNotNull { id ->
+                movesCache.find { it.id == id }?.let { moveEntry ->
+                    val isStab = atacante.tipos.any { it.nombre.equals(moveEntry.type, ignoreCase = true) }
+                    val stabStr = if (isStab) "STAB ×1,5" else "STAB ×1,0"
+                    MovimientoCalculadora(
+                        nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
+                        tipoNombre = moveEntry.type.uppercase(),
+                        tipoColor = parsePokemonTipo(moveEntry.type).color,
+                        categoria = if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Físico" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Especial" else "Estado",
+                        potencia = (moveEntry.power ?: 0).toString(),
+                        stab = stabStr
+                    )
+                }
+            }
+
+            val firstAttackingMoveIndex = moveCalcList.indexOfFirst { (it.potencia.toIntOrNull() ?: 0) > 0 }.let {
+                if (it >= 0) it else 0
+            }
+
+            _uiState.update { current ->
+                current.copy(
+                    movimientosAtacante = moveCalcList,
+                    selectedMoveIndex = if (moveCalcList.isNotEmpty()) firstAttackingMoveIndex else 0
                 )
             }
-        }
 
-        val firstAttackingMoveIndex = moveCalcList.indexOfFirst { (it.potencia.toIntOrNull() ?: 0) > 0 }.let {
-            if (it >= 0) it else 0
+            recalculateDamage()
         }
-
-        _uiState.update { current ->
-            current.copy(
-                movimientosAtacante = moveCalcList,
-                selectedMoveIndex = if (moveCalcList.isNotEmpty()) firstAttackingMoveIndex else 0
-            )
-        }
-
-        recalculateDamage()
     }
 
     private fun recalculateDamage() {
@@ -183,7 +203,7 @@ class CalculadoraViewModel(
         val defensor = state.defensor
 
         if (atacante == null || defensor == null) {
-            _uiState.update { it.copy(damageResult = null) }
+            _uiState.update { it.copy(damageResult = null, movimientosCalculados = emptyList()) }
             return
         }
 
@@ -202,35 +222,53 @@ class CalculadoraViewModel(
         val atacanteTypes = speciesAtacante?.types ?: atacante.tipos.map { it.nombre }
         val defensorTypes = speciesDefensor?.types ?: defensor.tipos.map { it.nombre }
 
-        val selectedMoveCalc = state.movimientosAtacante.getOrNull(state.selectedMoveIndex)
-        val selectedMoveEntry = movesCache.find { move ->
-            move.name.equals(selectedMoveCalc?.nombre, ignoreCase = true)
-        }
-
-        val moveType = selectedMoveEntry?.type ?: selectedMoveCalc?.tipoNombre ?: "normal"
-        val moveCategory = selectedMoveEntry?.damageCategory ?: selectedMoveCalc?.categoria ?: "physical"
-        val movePower = selectedMoveEntry?.power ?: selectedMoveCalc?.potencia?.toIntOrNull() ?: 0
-
         val atkBoostInt = state.boostAtaque.toIntOrNull() ?: 0
         val defBoostInt = state.boostDefensa.toIntOrNull() ?: 0
 
-        val result = DamageCalculator.calculateDamage(
-            attackerLevel = atacante.nivel,
-            attackerStats = statsAtacante,
-            attackerTypes = atacanteTypes,
-            attackerStatus = state.estadoAtacante,
-            attackerAtkBoost = atkBoostInt,
-            defenderStats = statsDefensor,
-            defenderTypes = defensorTypes,
-            defenderDefBoost = defBoostInt,
-            moveType = moveType,
-            moveCategory = moveCategory,
-            movePower = movePower,
-            clima = state.climaSeleccionado,
-            esGolpeCritico = state.esGolpeCritico
-        )
+        val listCalculada = state.movimientosAtacante.mapIndexed { idx, movCalc ->
+            val selectedMoveEntry = movesCache.find { move ->
+                move.name.equals(movCalc.nombre, ignoreCase = true)
+            }
+            val moveType = selectedMoveEntry?.type ?: movCalc.tipoNombre
+            val moveCategory = selectedMoveEntry?.damageCategory ?: movCalc.categoria
+            val movePower = selectedMoveEntry?.power ?: movCalc.potencia.toIntOrNull() ?: 0
 
-        _uiState.update { it.copy(damageResult = result) }
+            val res = DamageCalculator.calculateDamage(
+                attackerLevel = atacante.nivel,
+                attackerStats = statsAtacante,
+                attackerTypes = atacanteTypes,
+                attackerStatus = state.estadoAtacante,
+                attackerAtkBoost = atkBoostInt,
+                defenderStats = statsDefensor,
+                defenderTypes = defensorTypes,
+                defenderDefBoost = defBoostInt,
+                moveType = moveType,
+                moveCategory = moveCategory,
+                movePower = movePower,
+                clima = state.climaSeleccionado,
+                esGolpeCritico = state.esGolpeCritico
+            )
+
+            MovimientoCalculadoUi(
+                index = idx,
+                nombre = movCalc.nombre,
+                tipoNombre = movCalc.tipoNombre,
+                tipoColor = movCalc.tipoColor,
+                categoria = movCalc.categoria,
+                potencia = movCalc.potencia,
+                stab = movCalc.stab,
+                damageResult = res
+            )
+        }
+
+        val activeResult = listCalculada.getOrNull(state.selectedMoveIndex)?.damageResult
+
+        _uiState.update { current ->
+            current.copy(
+                movimientosCalculados = listCalculada,
+                damageResult = activeResult
+            )
+        }
     }
 
     private fun initSampleData() {
@@ -267,28 +305,15 @@ class CalculadoraViewModel(
             MovimientoCalculadora("Danza Espada", "NORMAL", Color(0xFFA8A878), "Estado", "0", "Aumento +2 Atq")
         )
 
-        val sampleResult = DamageResult(
-            minDamage = 168,
-            maxDamage = 200,
-            minPercent = 77.4,
-            maxPercent = 92.2,
-            stabMultiplier = 1.5,
-            typeEffectiveness = 2.0,
-            koBadgeTitle = "2HKO",
-            koBadgeSubtitle = "100 % seguro",
-            damageRangeText = "168–200 PS",
-            percentRangeText = "77,4–92,2 % · low–high roll"
-        )
-
         _uiState.update {
             it.copy(
                 userBoxList = listOf(sampleAtacante, sampleDefensor),
                 atacante = sampleAtacante,
                 defensor = sampleDefensor,
-                movimientosAtacante = sampleMoves,
-                damageResult = sampleResult
+                movimientosAtacante = sampleMoves
             )
         }
+        recalculateDamage()
     }
 
     fun seleccionarAtacante(pokemon: PokemonCajaUiItem) {
@@ -302,8 +327,10 @@ class CalculadoraViewModel(
     }
 
     fun seleccionarMovimiento(index: Int) {
-        _uiState.update { it.copy(selectedMoveIndex = index) }
-        recalculateDamage()
+        _uiState.update { current ->
+            val activeResult = current.movimientosCalculados.getOrNull(index)?.damageResult
+            current.copy(selectedMoveIndex = index, damageResult = activeResult)
+        }
     }
 
     fun setClima(clima: String) {

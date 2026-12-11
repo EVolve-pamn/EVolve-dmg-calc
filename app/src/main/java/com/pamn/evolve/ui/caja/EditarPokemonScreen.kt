@@ -2,7 +2,6 @@ package com.pamn.evolve.ui.caja
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -703,6 +702,15 @@ fun EditarPokemonScreen(
                         pokemon.moveIds.ifEmpty { catalogMoves.take(1).map { it.id } }
                     }
 
+                    val updatedMovimientos = validMoveIds.mapNotNull { id ->
+                        catalogMoves.find { it.id == id }?.let { moveEntry ->
+                            MovimientoUi(
+                                nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
+                                colorTipo = parsePokemonTipo(moveEntry.type).color
+                            )
+                        }
+                    }
+
                     val updatedUiItem = pokemon.copy(
                         apodo = apodo.ifBlank { pokemon.nombre },
                         nivel = levelInt,
@@ -718,7 +726,8 @@ fun EditarPokemonScreen(
                         natureId = if (finalNatureId > 0) finalNatureId else 1,
                         abilityId = if (finalAbilityId > 0) finalAbilityId else 1,
                         itemId = finalItemId,
-                        moveIds = validMoveIds
+                        moveIds = validMoveIds,
+                        movimientos = updatedMovimientos
                     )
 
                     if (userRepository != null) {
