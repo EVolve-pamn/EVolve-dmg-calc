@@ -12,6 +12,7 @@ import com.pamn.evolve.data.local.user.entity.PokemonEntity
 import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
+import com.pamn.evolve.ui.caja.PokePasteParser
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class CatalogData(
+    val species: List<PokemonSpecies>,
+    val abilities: List<AbilityEntry>,
+    val moves: List<MoveEntry>,
+    val items: List<HeldItemEntry>,
+    val natures: List<NatureEntry>
+)
 
 data class EquipoConPokemonUi(
     val teamEntity: TeamEntity,
@@ -37,6 +46,7 @@ data class EquiposUiState(
     val selectedIndex: Int = 0,
     val selectedTeamDetail: EquipoConPokemonUi? = null,
     val isCrearModalOpen: Boolean = false,
+    val initialCrearModalTab: Int = 0, // 0: PC, 1: PokePaste
     val isAddPokemonToTeamSheetOpen: Boolean = false,
     val pendingDeleteTeam: TeamEntity? = null,
     val pendingRemovePokemon: Pair<Int, Int>? = null
@@ -70,63 +80,65 @@ class EquiposViewModel(
         val catRepo = requireNotNull(catalogRepository)
         val userRepo = requireNotNull(userRepository)
 
+        val catalogFlow = combine(
+            catRepo.observeSpecies(),
+            catRepo.observeAbilities(),
+            catRepo.observeMoves(),
+            catRepo.observeItems(),
+            catRepo.observeNatures()
+        ) { species, abilities, moves, items, natures ->
+            CatalogData(species, abilities, moves, items, natures)
+        }
+
         viewModelScope.launch {
             combine(
-                catRepo.observeSpecies(),
-                catRepo.observeAbilities(),
-                catRepo.observeMoves(),
-                catRepo.observeItems(),
-                catRepo.observeNatures()
-            ) { species, abilities, moves, items, natures ->
-                speciesCache = species
-                abilitiesCache = abilities
-                movesCache = moves
-                itemsCache = items
-                naturesCache = natures
+                userRepo.observeTeams(),
+                userRepo.observePokemon(),
+                catalogFlow
+            ) { teamsWithPoke, userPokemonEntities, catalogData ->
+                val speciesList = catalogData.species
+                val abilitiesList = catalogData.abilities
+                val movesList = catalogData.moves
+                val itemsList = catalogData.items
+                val naturesList = catalogData.natures
 
-                refreshEquiposData()
-            }.collect {}
-        }
+                speciesCache = speciesList
+                abilitiesCache = abilitiesList
+                movesCache = movesList
+                itemsCache = itemsList
+                naturesCache = naturesList
+                userPokemonCache = userPokemonEntities
 
-        viewModelScope.launch {
-            userRepo.observePokemon().collect { entities ->
-                userPokemonCache = entities
-                val newMoveIdsMap = mutableMapOf<Int, List<Int>>()
-                for (entity in entities) {
+                val moveIdsMap = mutableMapOf<Int, List<Int>>()
+                for (entity in userPokemonEntities) {
                     val editData = userRepo.getPokemonForEdit(entity.id)
                     if (editData != null) {
-                        newMoveIdsMap[entity.id] = editData.moveIds
+                        moveIdsMap[entity.id] = editData.moveIds
                     }
                 }
-                moveIdsCache = newMoveIdsMap
+                moveIdsCache = moveIdsMap
 
-                refreshEquiposData()
-            }
-        }
-
-        viewModelScope.launch {
-            userRepo.observeTeams().collect { teamsWithPoke ->
-                val boxList = userPokemonCache.map { entity ->
-                    val moveIds = moveIdsCache[entity.id] ?: emptyList()
+                val boxList = userPokemonEntities.map { entity ->
+                    val moveIds = moveIdsMap[entity.id] ?: emptyList()
                     entity.toPokemonCajaUiItem(
-                        speciesList = speciesCache,
-                        abilitiesList = abilitiesCache,
-                        naturesList = naturesCache,
-                        itemsList = itemsCache,
-                        movesList = movesCache,
+                        speciesList = speciesList,
+                        abilitiesList = abilitiesList,
+                        naturesList = naturesList,
+                        itemsList = itemsList,
+                        movesList = movesList,
                         moveIds = moveIds
                     )
                 }
 
                 val equipoUiList = teamsWithPoke.mapIndexed { index, twp ->
                     val teamPokeUiList = twp.pokemon.map { entity ->
-                        val moveIds = moveIdsCache[entity.id] ?: emptyList()
+                        val moveIds = moveIdsMap[entity.id] ?: emptyList()
                         entity.toPokemonCajaUiItem(
-                            speciesList = speciesCache,
-                            abilitiesList = abilitiesCache,
-                            naturesList = naturesCache,
-                            itemsList = itemsCache,
-                            movesList = movesCache,
+                            speciesList = speciesList,
+                            abilitiesList = abilitiesList,
+                            naturesList = naturesList,
+                            itemsList = itemsList,
+                            movesList = movesList,
                             moveIds = moveIds
                         )
                     }
@@ -141,35 +153,26 @@ class EquiposViewModel(
                     )
                 }
 
-                _uiState.update { current ->
-                    val currentDetail = current.selectedTeamDetail
-                    val updatedDetail = if (currentDetail != null) {
-                        equipoUiList.find { it.teamEntity.id == currentDetail.teamEntity.id } ?: currentDetail
-                    } else null
+                val currentDetail = _uiState.value.selectedTeamDetail
+                val updatedDetail = if (currentDetail != null) {
+                    equipoUiList.find { it.teamEntity.id == currentDetail.teamEntity.id } ?: currentDetail
+                } else null
 
-                    current.copy(
-                        equiposList = equipoUiList,
-                        userBoxList = boxList,
-                        selectedTeamDetail = updatedDetail
-                    )
-                }
+                EquiposUiState(
+                    equiposList = equipoUiList,
+                    userBoxList = boxList,
+                    selectedIndex = _uiState.value.selectedIndex,
+                    selectedTeamDetail = updatedDetail,
+                    isCrearModalOpen = _uiState.value.isCrearModalOpen,
+                    initialCrearModalTab = _uiState.value.initialCrearModalTab,
+                    isAddPokemonToTeamSheetOpen = _uiState.value.isAddPokemonToTeamSheetOpen,
+                    pendingDeleteTeam = _uiState.value.pendingDeleteTeam,
+                    pendingRemovePokemon = _uiState.value.pendingRemovePokemon
+                )
+            }.collect { newState ->
+                _uiState.value = newState
             }
         }
-    }
-
-    private fun refreshEquiposData() {
-        val boxList = userPokemonCache.map { entity ->
-            val moveIds = moveIdsCache[entity.id] ?: emptyList()
-            entity.toPokemonCajaUiItem(
-                speciesList = speciesCache,
-                abilitiesList = abilitiesCache,
-                naturesList = naturesCache,
-                itemsList = itemsCache,
-                movesList = movesCache,
-                moveIds = moveIds
-            )
-        }
-        _uiState.update { it.copy(userBoxList = boxList) }
     }
 
     private fun initSampleData() {
@@ -181,15 +184,6 @@ class EquiposViewModel(
                 modalidad = "Individual",
                 totalPokemonStr = "6/6",
                 isActive = true,
-                pokemonList = emptyList()
-            ),
-            EquipoConPokemonUi(
-                teamEntity = TeamEntity(id = 2, name = "Liga de Teselia"),
-                indexFormatted = "02",
-                nombre = "Liga de Teselia",
-                modalidad = "Individual",
-                totalPokemonStr = "6/6",
-                isActive = false,
                 pokemonList = emptyList()
             )
         )
@@ -204,8 +198,8 @@ class EquiposViewModel(
         _uiState.update { it.copy(selectedTeamDetail = team) }
     }
 
-    fun setCrearModalOpen(open: Boolean) {
-        _uiState.update { it.copy(isCrearModalOpen = open) }
+    fun setCrearModalOpen(open: Boolean, initialTab: Int = 0) {
+        _uiState.update { it.copy(isCrearModalOpen = open, initialCrearModalTab = initialTab) }
     }
 
     fun setAddPokemonToTeamSheetOpen(open: Boolean) {
@@ -216,11 +210,59 @@ class EquiposViewModel(
         val userRepo = userRepository ?: return
         viewModelScope.launch {
             try {
-                val teamId = userRepo.createTeam(nombre).toInt()
+                val finalName = if (nombre.isBlank()) {
+                    "Untitled Team ${(1000..9999).random()}"
+                } else {
+                    nombre.trim()
+                }
+                val teamId = userRepo.createTeam(finalName).toInt()
                 for (pokeId in selectedPokemonIds) {
                     userRepo.addPokemonToTeam(teamId, pokeId)
                 }
                 _uiState.update { it.copy(isCrearModalOpen = false) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun importarEquipoPokePaste(nombre: String, pokePasteText: String) {
+        val userRepo = userRepository ?: return
+        viewModelScope.launch {
+            try {
+                val parsedBlocks = PokePasteParser.parseBlocks(pokePasteText)
+                if (parsedBlocks.isEmpty()) return@launch
+
+                val savedPokeIds = mutableListOf<Int>()
+                for (block in parsedBlocks.take(6)) {
+                    val pair = PokePasteParser.toValidPokemonEntity(
+                        parsed = block,
+                        speciesList = speciesCache,
+                        abilitiesList = abilitiesCache,
+                        naturesList = naturesCache,
+                        itemsList = itemsCache,
+                        movesList = movesCache
+                    )
+                    if (pair != null) {
+                        val (entity, moveIds) = pair
+                        val newId = userRepo.savePokemon(entity, moveIds)
+                        userRepo.addPokemonToBox(newId)
+                        savedPokeIds.add(newId)
+                    }
+                }
+
+                if (savedPokeIds.isNotEmpty()) {
+                    val finalName = if (nombre.isBlank()) {
+                        "Untitled Team ${(1000..9999).random()}"
+                    } else {
+                        nombre.trim()
+                    }
+                    val teamId = userRepo.createTeam(finalName).toInt()
+                    for (pId in savedPokeIds) {
+                        userRepo.addPokemonToTeam(teamId, pId)
+                    }
+                    _uiState.update { it.copy(isCrearModalOpen = false) }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

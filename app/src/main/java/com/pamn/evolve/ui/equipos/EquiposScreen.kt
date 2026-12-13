@@ -1,5 +1,6 @@
 package com.pamn.evolve.ui.equipos
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,6 +34,9 @@ import coil3.compose.AsyncImage
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.BackArrowIcon
+import com.pamn.evolve.ui.caja.CloseXMarkIcon
+import com.pamn.evolve.ui.caja.CopyIcon
+import com.pamn.evolve.ui.caja.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.parsePokemonTipo
 import com.pamn.evolve.ui.calculadora.DamageCalculator
@@ -99,6 +106,8 @@ fun EquiposScreen(
     }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
 
     val selectedTeam = uiState.selectedTeamDetail
 
@@ -129,7 +138,7 @@ fun EquiposScreen(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Cabecera: Título 'Equipos guardados' y botón de crear equipo
+                // Cabecera: Título 'Equipos guardados' y botones de crear/importar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -141,13 +150,26 @@ fun EquiposScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
                     )
-                    Button(
-                        onClick = { viewModel.setCrearModalOpen(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(16.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("+ Crear", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Button(
+                            onClick = { viewModel.setCrearModalOpen(true, initialTab = 1) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18181B)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("Importar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                        Button(
+                            onClick = { viewModel.setCrearModalOpen(true, initialTab = 0) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("+ Crear", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
                     }
                 }
 
@@ -159,7 +181,7 @@ fun EquiposScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Lista de equipos desde Room
+                // Lista de tarjetas unificadas blancas de equipos desde Room
                 if (uiState.equiposList.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
@@ -176,6 +198,11 @@ fun EquiposScreen(
                                     viewModel.selectTeamDetail(equipoUi)
                                 },
                                 onDeleteTeam = { viewModel.solicitarEliminarEquipo(equipoUi.teamEntity) },
+                                onExportTeam = {
+                                    val text = PokePasteExporter.exportTeam(equipoUi.pokemonList)
+                                    clipboardManager.setText(AnnotatedString(text))
+                                    Toast.makeText(context, "PokePaste del equipo copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                                },
                                 onRemovePokemon = { pokeId ->
                                     viewModel.solicitarEliminarPokemonDeEquipo(equipoUi.teamEntity.id, pokeId)
                                 }
@@ -208,7 +235,7 @@ fun EquiposScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Button(
-                    onClick = { viewModel.setCrearModalOpen(true) },
+                    onClick = { viewModel.setCrearModalOpen(true, initialTab = 0) },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .shadow(8.dp, RoundedCornerShape(24.dp)),
@@ -227,12 +254,16 @@ fun EquiposScreen(
         }
     }
 
-    // Modal Bottom Sheet para Crear Equipo
+    // Modal Bottom Sheet para Crear / Importar Equipo
     if (uiState.isCrearModalOpen) {
         ModalCrearEquipoSheet(
             userBoxList = uiState.userBoxList,
-            onConfirm = { nombre, selectedIds ->
+            initialTab = uiState.initialCrearModalTab,
+            onConfirmPC = { nombre, selectedIds ->
                 viewModel.crearEquipo(nombre, selectedIds)
+            },
+            onConfirmPokePaste = { nombre, text ->
+                viewModel.importarEquipoPokePaste(nombre, text)
             },
             onDismiss = { viewModel.setCrearModalOpen(false) }
         )
@@ -308,6 +339,8 @@ fun EquipoDetalleView(
     var teamNameInput by remember { mutableStateOf(team.nombre) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var isAddSheetOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
 
     val tabs = listOf("Equipo", "Debilidades", "Cobertura")
 
@@ -317,7 +350,7 @@ fun EquipoDetalleView(
             .background(Color(0xFFF5F5F7))
             .padding(16.dp)
     ) {
-        // Cabecera superior: Botón volver + Nombre del equipo
+        // Cabecera superior: Botón volver + Nombre del equipo + Botón Exportar PokePaste
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -353,11 +386,26 @@ fun EquipoDetalleView(
                     Text("✎ Editar nombre", fontSize = 12.sp, color = Color(0xFF71717A))
                 }
             }
+
+            // Botón visible de Exportar PokePaste del equipo
+            IconButton(
+                onClick = {
+                    val text = PokePasteExporter.exportTeam(team.pokemonList)
+                    clipboardManager.setText(AnnotatedString(text))
+                    Toast.makeText(context, "PokePaste del equipo copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE4E4E7))
+            ) {
+                CopyIcon(modifier = Modifier.size(18.dp), tint = Color(0xFF18181B))
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Fila de pestañas ("Equipo", "Debilidades", "Cobertura") con subrayado naranja en la activa
+        // Fila de pestañas ("Equipo", "Debilidades", "Cobertura")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp)
@@ -1015,25 +1063,18 @@ fun EquipoCardRealItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     onDeleteTeam: () -> Unit,
+    onExportTeam: () -> Unit,
     onRemovePokemon: (Int) -> Unit
 ) {
-    val backgroundColor = if (isSelected) Color(0xFF111318) else Color(0xFFF8F9FA)
-    val textColor = if (isSelected) Color.White else Color(0xFF18181B)
-    val subtitleColor = if (isSelected) Color(0xFFA1A1AA) else Color(0xFF71717A)
-    val spriteBgColor = if (isSelected) Color(0xFF27272A) else Color(0xFFE4E4E7)
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable { onClick() }
-            .then(
-                if (!isSelected) Modifier.border(1.dp, Color(0xFFE4E4E7), RoundedCornerShape(20.dp))
-                else Modifier
-            ),
+            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
+            .clickable { onClick() },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 0.dp)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1043,46 +1084,62 @@ fun EquipoCardRealItem(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = equipo.nombre,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = textColor
+                        color = Color(0xFF111318)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    val activeLabel = if (isSelected || equipo.isActive) "Activo" else "Inactivo"
                     Text(
-                        text = "$activeLabel · ${equipo.modalidad} · ${equipo.totalPokemonStr}",
+                        text = "Individual · ${equipo.totalPokemonStr}",
                         fontSize = 13.sp,
-                        color = subtitleColor
+                        color = Color(0xFF71717A)
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = equipo.indexFormatted,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = subtitleColor
+                        color = Color(0xFFA1A1AA),
+                        modifier = Modifier.padding(end = 4.dp)
                     )
+
+                    // Export PokePaste button directly on card
+                    IconButton(
+                        onClick = onExportTeam,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF0F0F2))
+                    ) {
+                        CopyIcon(modifier = Modifier.size(14.dp), tint = Color(0xFF18181B))
+                    }
+
+                    // Delete team button
                     IconButton(
                         onClick = onDeleteTeam,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF0F0F2))
                     ) {
-                        Text("X", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        CloseXMarkIcon(modifier = Modifier.size(14.dp), tint = Color(0xFFE53935))
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Fila de miniaturas de Pokémon del equipo con AsyncImage de Coil
+            // Fila de miniaturas de Pokémon del equipo con AsyncImage
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1091,7 +1148,7 @@ fun EquipoCardRealItem(
                     Text(
                         text = "Sin Pokémon en este equipo",
                         fontSize = 12.sp,
-                        color = subtitleColor
+                        color = Color(0xFF71717A)
                     )
                 } else {
                     equipo.pokemonList.forEach { item ->
@@ -1099,7 +1156,7 @@ fun EquipoCardRealItem(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(spriteBgColor)
+                                .background(Color(0xFFF0F0F2))
                                 .clickable { onRemovePokemon(item.id) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1120,11 +1177,15 @@ fun EquipoCardRealItem(
 @Composable
 fun ModalCrearEquipoSheet(
     userBoxList: List<PokemonCajaUiItem>,
-    onConfirm: (String, List<Int>) -> Unit,
+    initialTab: Int = 0,
+    onConfirmPC: (String, List<Int>) -> Unit,
+    onConfirmPokePaste: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var activeTab by remember { mutableIntStateOf(initialTab) }
     var teamName by remember { mutableStateOf("") }
     var selectedPokemonIds by remember { mutableStateOf(setOf<Int>()) }
+    var pokePasteText by remember { mutableStateOf("") }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -1136,165 +1197,264 @@ fun ModalCrearEquipoSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.8f)
+                .fillMaxHeight(0.85f)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Text(
+                text = "Crear Nuevo Equipo",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF18181B)
+            )
+
+            // Selector de pestañas claras superiores: "Desde mi PC" / "Importar PokePaste"
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFE4E4E7))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "Crear Nuevo Equipo",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF18181B)
-                )
-                Text(
-                    text = "${selectedPokemonIds.size} / 6 seleccionados",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF6B2B)
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (activeTab == 0) Color.White else Color.Transparent)
+                        .clickable { activeTab = 0 }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Desde mi PC",
+                        fontSize = 13.sp,
+                        fontWeight = if (activeTab == 0) FontWeight.Bold else FontWeight.Medium,
+                        color = if (activeTab == 0) Color(0xFF18181B) else Color(0xFF71717A)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (activeTab == 1) Color.White else Color.Transparent)
+                        .clickable { activeTab = 1 }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Importar PokePaste",
+                        fontSize = 13.sp,
+                        fontWeight = if (activeTab == 1) FontWeight.Bold else FontWeight.Medium,
+                        color = if (activeTab == 1) Color(0xFF18181B) else Color(0xFF71717A)
+                    )
+                }
             }
 
             OutlinedTextField(
                 value = teamName,
                 onValueChange = { teamName = it },
-                label = { Text("Nombre del equipo") },
-                placeholder = { Text("ej. Teselia competitivo") },
+                label = { Text("Nombre del equipo (Opcional)") },
+                placeholder = { Text("ej. Untitled Team 1234") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
 
-            Text(
-                text = "Selecciona de 1 a 6 Pokémon de tu caja:",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF71717A)
-            )
-
-            if (userBoxList.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
+            if (activeTab == 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "No tienes Pokémon en tu caja para crear un equipo. Añade Pokémon en 'Mi caja' primero.",
-                        fontSize = 14.sp,
+                        text = "Selecciona de 1 a 6 Pokémon de tu caja:",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                         color = Color(0xFF71717A)
                     )
+                    Text(
+                        text = "${selectedPokemonIds.size} / 6 seleccionados",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFF6B2B)
+                    )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(userBoxList, key = { it.id }) { item ->
-                        val isChecked = item.id in selectedPokemonIds
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    val current = selectedPokemonIds.toMutableSet()
-                                    if (isChecked) {
-                                        current.remove(item.id)
-                                    } else {
-                                        if (current.size < 6) {
-                                            current.add(item.id)
-                                        }
-                                    }
-                                    selectedPokemonIds = current
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isChecked) Color(0xFF18181B) else Color.White
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Row(
+
+                if (userBoxList.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No tienes Pokémon en tu caja para crear un equipo. Añade Pokémon en 'Mi caja' primero.",
+                            fontSize = 14.sp,
+                            color = Color(0xFF71717A)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(userBoxList, key = { it.id }) { item ->
+                            val isChecked = item.id in selectedPokemonIds
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { checked ->
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
                                         val current = selectedPokemonIds.toMutableSet()
-                                        if (checked) {
-                                            if (current.size < 6) current.add(item.id)
-                                        } else {
+                                        if (isChecked) {
                                             current.remove(item.id)
+                                        } else {
+                                            if (current.size < 6) {
+                                                current.add(item.id)
+                                            }
                                         }
                                         selectedPokemonIds = current
                                     },
-                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFFFF6B2B))
-                                )
-
-                                Box(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isChecked) Color(0xFF18181B) else Color.White
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFFF0F0F2)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    AsyncImage(
-                                        model = item.spriteUrl,
-                                        contentDescription = item.nombre,
-                                        modifier = Modifier.size(36.dp)
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { checked ->
+                                            val current = selectedPokemonIds.toMutableSet()
+                                            if (checked) {
+                                                if (current.size < 6) current.add(item.id)
+                                            } else {
+                                                current.remove(item.id)
+                                            }
+                                            selectedPokemonIds = current
+                                        },
+                                        colors = CheckboxDefaults.colors(checkedColor = Color(0xFFFF6B2B))
                                     )
-                                }
 
-                                Column {
-                                    Text(
-                                        text = item.apodo,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isChecked) Color.White else Color(0xFF18181B)
-                                    )
-                                    Text(
-                                        text = "${item.nombre} · Nv. ${item.nivel}",
-                                        fontSize = 12.sp,
-                                        color = if (isChecked) Color(0xFFA1A1AA) else Color(0xFF71717A)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFFF0F0F2)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        AsyncImage(
+                                            model = item.spriteUrl,
+                                            contentDescription = item.nombre,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+
+                                    Column {
+                                        Text(
+                                            text = item.apodo,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isChecked) Color.White else Color(0xFF18181B)
+                                        )
+                                        Text(
+                                            text = "${item.nombre} · Nv. ${item.nivel}",
+                                            fontSize = 12.sp,
+                                            color = if (isChecked) Color(0xFFA1A1AA) else Color(0xFF71717A)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Button(
-                onClick = {
-                    onConfirm(teamName, selectedPokemonIds.toList())
-                },
-                enabled = teamName.isNotBlank() && selectedPokemonIds.isNotEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .shadow(4.dp, RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFF6B2B),
-                    disabledContainerColor = Color(0xFFD4D4D8)
-                ),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                Text(
-                    text = "Guardar equipo",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                Button(
+                    onClick = {
+                        onConfirmPC(teamName, selectedPokemonIds.toList())
+                    },
+                    enabled = selectedPokemonIds.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .shadow(4.dp, RoundedCornerShape(24.dp)),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF6B2B),
+                        disabledContainerColor = Color(0xFFD4D4D8)
+                    ),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "Guardar equipo",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Pega a continuación tu equipo en formato PokePaste / Showdown:",
+                        fontSize = 13.sp,
+                        color = Color(0xFF71717A)
+                    )
+                    OutlinedTextField(
+                        value = pokePasteText,
+                        onValueChange = { pokePasteText = it },
+                        placeholder = {
+                            Text(
+                                "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake\n- Dragon Claw\n- Stone Edge\n- Swords Dance",
+                                fontSize = 11.sp,
+                                color = Color(0xFFA1A1AA)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        maxLines = 15,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        onConfirmPokePaste(teamName, pokePasteText)
+                    },
+                    enabled = pokePasteText.isNotBlank(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .shadow(4.dp, RoundedCornerShape(24.dp)),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF6B2B),
+                        disabledContainerColor = Color(0xFFD4D4D8)
+                    ),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "Importar y crear equipo",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
             }
         }
     }
