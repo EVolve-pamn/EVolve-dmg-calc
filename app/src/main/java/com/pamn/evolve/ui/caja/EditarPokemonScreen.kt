@@ -1,7 +1,9 @@
 package com.pamn.evolve.ui.caja
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +22,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,6 +58,8 @@ fun EditarPokemonScreen(
     onGuardar: (PokemonCajaUiItem) -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
 
     var apodo by remember { mutableStateOf(pokemon.apodo) }
     var nivelStr by remember { mutableStateOf(pokemon.nivel.toString()) }
@@ -101,7 +108,6 @@ fun EditarPokemonScreen(
                 catalogRepository.observeNatures(),
                 catalogRepository.observeItems()
             ) { speciesList, movesList, abilitiesList, naturesList, itemsList ->
-                // ALWAYS lookup species by pokemon.speciesId, NEVER by pokemon.id
                 val foundSpecies = speciesList.find { it.id == pokemon.speciesId }
                 species = foundSpecies
                 catalogMoves = movesList
@@ -179,6 +185,17 @@ fun EditarPokemonScreen(
                         modifier = Modifier.size(48.dp)
                     ) {
                         BackArrowIcon(modifier = Modifier.size(24.dp), tint = Color(0xFF18181B))
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            val text = PokePasteExporter.exportPokemon(pokemon)
+                            clipboardManager.setText(AnnotatedString(text))
+                            Toast.makeText(context, "PokePaste copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        CopyIcon(modifier = Modifier.size(20.dp), tint = Color(0xFF18181B))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F7))
