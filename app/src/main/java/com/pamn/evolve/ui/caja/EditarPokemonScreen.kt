@@ -1022,6 +1022,55 @@ fun BackArrowIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified
     }
 }
 
+@Composable
+fun CopyIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.8.dp.toPx()
+        val cornerRadius = 2.dp.toPx()
+        val frontLeft = size.width * 0.28f
+        val frontTop = size.height * 0.30f
+        val rectWidth = size.width * 0.52f
+        val rectHeight = size.height * 0.58f
+
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.14f, size.height * 0.12f),
+            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(frontLeft, frontTop),
+            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
+        )
+    }
+}
+
+@Composable
+fun CloseXMarkIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val inset = size.minDimension * 0.22f
+        val strokeWidth = 2.dp.toPx()
+        drawLine(
+            color = tint,
+            start = Offset(inset, inset),
+            end = Offset(size.width - inset, size.height - inset),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width - inset, inset),
+            end = Offset(inset, size.height - inset),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
 fun formatStatShort(statKey: String?): String? = when (statKey?.lowercase()) {
     "hp", "ps" -> "PS"
     "attack", "atq", "atk" -> "Atq"

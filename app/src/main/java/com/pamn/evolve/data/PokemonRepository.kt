@@ -276,7 +276,7 @@ class PokemonRepository(context: Context) {
     }
 
     suspend fun refresh(
-        onPokemonProcessed: (pokemon: PokemonSpecies, completed: Int, total: Int) -> Unit,
+        onPokemonProcessed: suspend (pokemon: PokemonSpecies, completed: Int, total: Int) -> Unit,
     ): List<PokemonSpecies> =
         withContext(Dispatchers.IO) {
             root.mkdirs()

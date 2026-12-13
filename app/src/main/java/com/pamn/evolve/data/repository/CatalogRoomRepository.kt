@@ -80,11 +80,32 @@ class CatalogRoomRepository(
             onProgress(aggregate.first, aggregate.second)
         }
         val loaded = coroutineScope {
-            val speciesTask = async { if (shouldRefreshSpecies) apiRepository.refresh { _, done, total -> reportProgress("species", done, total) } else cachedSpecies }
             val movesTask = async { if (forceApiRefresh || cachedMoves.isEmpty()) apiRepository.refreshMoves { _, done, total -> reportProgress("moves", done, total) } else cachedMoves }
             val abilitiesTask = async { if (forceApiRefresh || cachedAbilities.isEmpty()) apiRepository.refreshAbilities { _, done, total -> reportProgress("abilities", done, total) } else cachedAbilities }
             val itemsTask = async { if (forceApiRefresh || cachedItems.isEmpty()) apiRepository.refreshHeldItems { _, done, total -> reportProgress("items", done, total) } else cachedItems }
             val naturesTask = async { if (forceApiRefresh || cachedNatures.isEmpty()) apiRepository.refreshNatures { _, done, total -> reportProgress("natures", done, total) } else cachedNatures }
+            val speciesTask = async {
+                if (!shouldRefreshSpecies) return@async cachedSpecies
+                val batch = mutableListOf<PokemonSpecies>()
+                var supportCatalog: Triple<List<MoveEntry>, List<AbilityEntry>, List<NatureEntry>>? = null
+                apiRepository.refresh { pokemon, done, total ->
+                    batch += pokemon
+                    reportProgress("species", done, total)
+                    if (batch.size >= SPECIES_BATCH_SIZE || done == total) {
+                        val support = supportCatalog ?: Triple(movesTask.await(), abilitiesTask.await(), naturesTask.await())
+                            .also { loadedSupport ->
+                                catalogDao.upsertMoves(loadedSupport.first.map { it.toEntity() })
+                                catalogDao.upsertAbilities(loadedSupport.second.map { AbilityEntity(it.id, it.name, it.effect) })
+                                catalogDao.upsertNatures(loadedSupport.third.map {
+                                    NatureEntity(it.id, it.name, it.increasedStat?.toStatKey(), it.decreasedStat?.toStatKey())
+                                })
+                                supportCatalog = loadedSupport
+                            }
+                        persistSpeciesBatch(batch, support.first, support.second, support.third)
+                        batch.clear()
+                    }
+                }
+            }
             ApiCatalogData(speciesTask.await(), movesTask.await(), abilitiesTask.await(), itemsTask.await(), naturesTask.await())
         }
         require(loaded.species.isNotEmpty() && loaded.moves.isNotEmpty() && loaded.abilities.isNotEmpty() &&
@@ -115,6 +136,26 @@ class CatalogRoomRepository(
             genders = genders,
             sync = CatalogSyncEntity(syncedAtMillis = syncedAt, dataVersion = DATA_VERSION),
         )
+    }
+
+    private suspend fun persistSpeciesBatch(
+        species: List<PokemonSpecies>,
+        moves: List<MoveEntry>,
+        abilities: List<AbilityEntry>,
+        natures: List<NatureEntry>,
+    ) {
+        catalogDao.upsertSpecies(species.map { it.toEntity() })
+
+        val moveIds = moves.associate { it.name to it.id }
+        val abilityIds = abilities.associate { it.name to it.id }
+        val types = species.flatMap { entry -> entry.types.map { SpeciesTypeCrossRef(entry.id, Type.fromApi(it)) } }
+        val speciesMoves = species.flatMap { entry -> entry.moves.mapNotNull { name -> moveIds[name]?.let { SpeciesMoveCrossRef(entry.id, it) } } }
+        val speciesAbilities = species.flatMap { entry -> entry.abilities.mapNotNull { name -> abilityIds[name]?.let { SpeciesAbilityCrossRef(entry.id, it) } } }
+        val genders = species.flatMap { entry -> entry.possibleGenders.map { SpeciesGenderCrossRef(entry.id, it.asGender()) } }
+        if (types.isNotEmpty()) catalogDao.insertSpeciesTypes(types)
+        if (speciesMoves.isNotEmpty()) catalogDao.insertSpeciesMoves(speciesMoves)
+        if (speciesAbilities.isNotEmpty()) catalogDao.insertSpeciesAbilities(speciesAbilities)
+        if (genders.isNotEmpty()) catalogDao.insertSpeciesGenders(genders)
     }
 
     private fun PokemonSpecies.toEntity() = SpeciesEntity(
@@ -173,6 +214,7 @@ class CatalogRoomRepository(
 
     companion object {
         const val DATA_VERSION = 2
+        private const val SPECIES_BATCH_SIZE = 40
         private const val TTL_MILLIS = 30L * 24L * 60L * 60L * 1000L
     }
 }

@@ -5,6 +5,7 @@ import com.pamn.evolve.data.local.user.dao.UserDataDao
 import com.pamn.evolve.data.local.user.entity.PokeBoxPokemonCrossRef
 import com.pamn.evolve.data.local.user.entity.PokemonEntity
 import com.pamn.evolve.data.local.user.entity.TeamEntity
+import com.pamn.evolve.data.PokemonSpecies
 import com.pamn.evolve.data.model.Gender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +20,8 @@ class UserDataRepository(
 
     /** Emits the user's Pokémon whenever the Room table changes. */
     fun observePokemon(): Flow<List<PokemonEntity>> = userDao.observePokemon()
+    fun observePokemonWithRelations() = userDao.observePokemonWithRelations()
+    fun observePokeBoxEntries() = userDao.observePokeBoxEntries()
 
     suspend fun getPokemonForEdit(id: Int): PokemonEditData? = withContext(Dispatchers.IO) {
         val pokemon = userDao.getPokemon(id) ?: return@withContext null
@@ -29,6 +32,29 @@ class UserDataRepository(
         require(pokemon.id == 0) { "New Pokémon must not have an existing id" }
         validatePokemon(pokemon, moveIds)
         userDao.savePokemonWithMoves(pokemon, moveIds)
+    }
+
+    /** Creates a basic level 5 Pokémon for the selected species and inserts it into the box. */
+    suspend fun createPokemonInBox(species: PokemonSpecies): Int = withContext(Dispatchers.IO) {
+        require(catalogDao.speciesExists(species.id) != null) { "Species does not exist in the catalog" }
+        val abilityId = userDao.possibleAbilities(species.id).firstOrNull()
+            ?: error("This species has no available ability")
+        val gender = userDao.possibleGenders(species.id).firstOrNull()?.let { value ->
+            Gender.entries.firstOrNull { it.name == value }
+        } ?: error("This species has no available gender")
+        val natureId = catalogDao.firstNatureId() ?: error("The nature catalog is empty")
+        val moveIds = userDao.learnset(species.id).take(4)
+        require(moveIds.isNotEmpty()) { "This species has no available moves" }
+        val pokemon = PokemonEntity(
+            nickname = species.name,
+            level = 5,
+            speciesId = species.id,
+            abilityId = abilityId,
+            itemId = null,
+            natureId = natureId,
+            gender = gender,
+        )
+        userDao.insertPokemonIntoPokeBox(pokemon, moveIds)
     }
 
     suspend fun updatePokemon(pokemon: PokemonEntity, moveIds: List<Int>): Int = withContext(Dispatchers.IO) {

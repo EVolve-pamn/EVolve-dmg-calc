@@ -1,6 +1,5 @@
 package com.pamn.evolve.ui.caja
 
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,15 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -43,8 +35,6 @@ fun MiCajaScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var pendingDeletePokemonId by remember { mutableStateOf<Int?>(null) }
-    val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
 
     Box(
         modifier = modifier
@@ -60,6 +50,7 @@ fun MiCajaScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -68,6 +59,16 @@ fun MiCajaScreen(
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
                 )
+                TextButton(
+                    onClick = { viewModel.setPokePasteModalOpen(true) }
+                ) {
+                    Text(
+                        text = "Importar PokePaste",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFF6B2B)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -111,6 +112,7 @@ fun MiCajaScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Recuadro cuadrado con imagen
                             Box(
                                 modifier = Modifier
                                     .size(96.dp)
@@ -127,6 +129,7 @@ fun MiCajaScreen(
 
                             Spacer(modifier = Modifier.width(16.dp))
 
+                            // Información del Pokémon
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.Center
@@ -145,6 +148,7 @@ fun MiCajaScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
 
+                                // Chips de tipos
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -170,6 +174,7 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        // Detalles adicionales (Habilidad, Naturaleza, Stat / Item)
                         Text(
                             text = selected.habilidad,
                             fontSize = 13.sp,
@@ -191,7 +196,7 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Fila inferior de la tarjeta (Contador, Botón Copiar, Botón Eliminar y Botón Editar)
+                        // Fila inferior de la tarjeta (Contador, Botón Eliminar y Botón Editar)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -211,43 +216,31 @@ fun MiCajaScreen(
                                 color = Color(0xFFA1A1AA)
                             )
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val text = PokePasteExporter.exportPokemon(selected)
-                                        clipboardManager.setText(AnnotatedString(text))
-                                        Toast.makeText(context, "PokePaste copiado al portapapeles", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF27272A))
-                                ) {
-                                    CopyIcon(modifier = Modifier.size(18.dp), tint = Color.White)
-                                }
-
-                                IconButton(
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
                                     onClick = { pendingDeletePokemonId = selected.id },
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF27272A))
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                                 ) {
-                                    CloseXMarkIcon(modifier = Modifier.size(18.dp), tint = Color(0xFFE53935))
+                                    Text(
+                                        text = "Eliminar",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
                                 }
 
                                 Button(
                                     onClick = { onEditarClick(selected) },
-                                    modifier = Modifier.heightIn(min = 40.dp),
-                                    shape = RoundedCornerShape(20.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(24.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
-                                    EditIcon(modifier = Modifier.size(16.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Editar",
                                         fontSize = 14.sp,
@@ -343,6 +336,63 @@ fun MiCajaScreen(
             }
         }
 
+        if (uiState.isPokePasteModalOpen) {
+            var pokePasteInput by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { viewModel.setPokePasteModalOpen(false) },
+                title = {
+                    Text(
+                        text = "Importar PokePaste / Showdown",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF18181B)
+                    )
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Pega a continuación tu equipo o Pokémon en formato PokePaste / Showdown:",
+                            fontSize = 13.sp,
+                            color = Color(0xFF71717A)
+                        )
+                        OutlinedTextField(
+                            value = pokePasteInput,
+                            onValueChange = { pokePasteInput = it },
+                            placeholder = {
+                                Text(
+                                    "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake\n- Dragon Claw\n- Dragon Dance\n- Stone Edge",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFA1A1AA)
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp),
+                            maxLines = 10,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.importarPokePaste(pokePasteInput)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B))
+                    ) {
+                        Text("Importar", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.setPokePasteModalOpen(false) }) {
+                        Text("Cancelar", color = Color(0xFF71717A))
+                    }
+                }
+            )
+        }
+
         uiState.pokePasteResultText?.let { resultText ->
             AlertDialog(
                 onDismissRequest = { viewModel.setPokePasteModalOpen(false) },
@@ -396,48 +446,6 @@ fun MiCajaScreen(
                 }
             )
         }
-    }
-}
-
-@Composable
-fun CopyIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 1.8.dp.toPx()
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(size.width * 0.25f, size.height * 0.1f),
-            size = Size(size.width * 0.55f, size.height * 0.65f),
-            cornerRadius = CornerRadius(4.dp.toPx()),
-            style = Stroke(width = strokeWidth)
-        )
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(size.width * 0.15f, size.height * 0.25f),
-            size = Size(size.width * 0.55f, size.height * 0.65f),
-            cornerRadius = CornerRadius(4.dp.toPx()),
-            style = Stroke(width = strokeWidth)
-        )
-    }
-}
-
-@Composable
-fun CloseXMarkIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 2.dp.toPx()
-        drawLine(
-            color = tint,
-            start = Offset(size.width * 0.2f, size.height * 0.2f),
-            end = Offset(size.width * 0.8f, size.height * 0.8f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(size.width * 0.8f, size.height * 0.2f),
-            end = Offset(size.width * 0.2f, size.height * 0.8f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
     }
 }
 

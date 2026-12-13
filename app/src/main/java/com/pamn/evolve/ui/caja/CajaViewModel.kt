@@ -176,6 +176,67 @@ class CajaViewModel(
         _uiState.update { it.copy(isAnadirModalOpen = open) }
     }
 
+    fun setPokePasteModalOpen(open: Boolean) {
+        _uiState.update {
+            it.copy(
+                isPokePasteModalOpen = open,
+                pokePasteResultText = null
+            )
+        }
+    }
+
+    fun importarPokePaste(rawText: String) {
+        val userRepo = userRepository
+        if (userRepo == null) {
+            _uiState.update {
+                it.copy(isPokePasteModalOpen = false, pokePasteResultText = "No se pudo importar: el almacenamiento no está disponible.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val parsedPokemon = PokePasteParser.parseBlocks(rawText)
+            if (parsedPokemon.isEmpty()) {
+                _uiState.update {
+                    it.copy(isPokePasteModalOpen = false, pokePasteResultText = "No se encontró ningún Pokémon válido en el texto pegado.")
+                }
+                return@launch
+            }
+
+            var importedCount = 0
+            val failures = mutableListOf<String>()
+            for (parsed in parsedPokemon) {
+                try {
+                    val (entity, moveIds) = PokePasteParser.toValidPokemonEntity(
+                        parsed = parsed,
+                        speciesList = speciesCache,
+                        abilitiesList = abilitiesCache,
+                        naturesList = naturesCache,
+                        itemsList = itemsCache,
+                        movesList = movesCache
+                    ) ?: run {
+                        failures += "${parsed.speciesName}: especie no encontrada"
+                        continue
+                    }
+                    val newId = userRepo.savePokemon(entity, moveIds)
+                    userRepo.addPokemonToBox(newId)
+                    importedCount++
+                } catch (exception: Exception) {
+                    failures += "${parsed.speciesName}: ${exception.message ?: "error al guardar"}"
+                }
+            }
+
+            val result = buildString {
+                append("Pokémon importados: $importedCount de ${parsedPokemon.size}.")
+                if (failures.isNotEmpty()) {
+                    append("\n\nNo se pudieron importar:\n")
+                    append(failures.joinToString("\n"))
+                }
+            }
+            _uiState.update { it.copy(isPokePasteModalOpen = false, pokePasteResultText = result) }
+        }
+    }
+
     fun anadirPokemonACaja(especie: PokemonCajaUiItem) {
         val userRepo = userRepository ?: return
         viewModelScope.launch {
@@ -247,67 +308,6 @@ class CajaViewModel(
                 userRepo.addPokemonToBox(newId)
             } catch (e: Exception) {
                 e.printStackTrace()
-            }
-        }
-    }
-
-    fun setPokePasteModalOpen(open: Boolean) {
-        _uiState.update { it.copy(isPokePasteModalOpen = open, pokePasteResultText = null) }
-    }
-
-    fun importarPokePaste(rawText: String) {
-        val userRepo = userRepository ?: return
-        viewModelScope.launch {
-            try {
-                val parsedBlocks = PokePasteParser.parseBlocks(rawText)
-                if (parsedBlocks.isEmpty()) {
-                    _uiState.update { it.copy(pokePasteResultText = "No se detectó ningún Pokémon en el texto introducido.") }
-                    return@launch
-                }
-
-                var importedCount = 0
-                var unrecognizedCount = 0
-
-                for (parsed in parsedBlocks) {
-                    val pair = PokePasteParser.toValidPokemonEntity(
-                        parsed = parsed,
-                        speciesList = speciesCache,
-                        abilitiesList = abilitiesCache,
-                        naturesList = naturesCache,
-                        itemsList = itemsCache,
-                        movesList = movesCache
-                    )
-
-                    if (pair != null) {
-                        val (entity, moveIds) = pair
-                        val savedId = userRepo.savePokemon(entity, moveIds)
-                        userRepo.addPokemonToBox(savedId)
-                        importedCount++
-                    } else {
-                        unrecognizedCount++
-                    }
-                }
-
-                val resultMsg = buildString {
-                    if (importedCount > 0) {
-                        append("¡Se han importado $importedCount Pokémon a la caja con éxito!")
-                    } else {
-                        append("No se pudo importar ningún Pokémon.")
-                    }
-                    if (unrecognizedCount > 0) {
-                        append(" ($unrecognizedCount especies no reconocidas).")
-                    }
-                }
-
-                _uiState.update {
-                    it.copy(
-                        pokePasteResultText = resultMsg,
-                        isPokePasteModalOpen = false
-                    )
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _uiState.update { it.copy(pokePasteResultText = "Error durante la importación: ${e.message}") }
             }
         }
     }

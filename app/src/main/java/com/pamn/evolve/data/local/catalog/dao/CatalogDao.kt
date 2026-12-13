@@ -39,6 +39,7 @@ interface CatalogDao {
     @Query("SELECT id FROM abilities WHERE name = :name LIMIT 1") suspend fun abilityIdByName(name: String): Int?
     @Query("SELECT id FROM species WHERE id = :id LIMIT 1") suspend fun speciesExists(id: Int): Int?
     @Query("SELECT id FROM natures WHERE id = :id LIMIT 1") suspend fun natureExists(id: Int): Int?
+    @Query("SELECT id FROM natures ORDER BY id LIMIT 1") suspend fun firstNatureId(): Int?
     @Query("SELECT id FROM items WHERE id = :id LIMIT 1") suspend fun itemExists(id: Int): Int?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveSyncInfo(sync: CatalogSyncEntity)
 

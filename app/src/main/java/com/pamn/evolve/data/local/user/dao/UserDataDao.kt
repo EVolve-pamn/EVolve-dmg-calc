@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface UserDataDao {
     @Query("SELECT * FROM pokemon ORDER BY id DESC") fun observePokemon(): Flow<List<PokemonEntity>>
+    @Transaction
+    @Query("SELECT * FROM pokemon ORDER BY id DESC")
+    fun observePokemonWithRelations(): Flow<List<PokemonWithRelations>>
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertPokemon(pokemon: PokemonEntity): Long
     @Update suspend fun updatePokemon(pokemon: PokemonEntity): Int
     @Delete suspend fun deletePokemon(pokemon: PokemonEntity)
@@ -57,7 +60,7 @@ interface UserDataDao {
     @Query("SELECT * FROM pokemon WHERE id = :id LIMIT 1")
     suspend fun getPokemonWithRelations(id: Int): PokemonWithRelations?
 
-    @Query("SELECT moveId FROM species_moves WHERE speciesId = :speciesId") suspend fun learnset(speciesId: Int): List<Int>
+    @Query("SELECT moveId FROM species_moves WHERE speciesId = :speciesId ORDER BY moveId") suspend fun learnset(speciesId: Int): List<Int>
     @Query("SELECT abilityId FROM species_abilities WHERE speciesId = :speciesId") suspend fun possibleAbilities(speciesId: Int): List<Int>
     @Query("SELECT gender FROM species_genders WHERE speciesId = :speciesId") suspend fun possibleGenders(speciesId: Int): List<String>
 
@@ -113,6 +116,13 @@ interface UserDataDao {
         ensurePokeBox(PokeBoxEntity())
         val position = nextBoxPosition()
         addPokemonToBox(PokeBoxPokemonCrossRef(pokemonId = pokemonId, position = position))
+    }
+
+    @Transaction
+    suspend fun insertPokemonIntoPokeBox(pokemon: PokemonEntity, moveIds: List<Int>): Int {
+        val pokemonId = savePokemonWithMoves(pokemon, moveIds)
+        addPokemonToPokeBox(pokemonId)
+        return pokemonId
     }
 
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM poke_box_pokemon WHERE boxId = 1")
