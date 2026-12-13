@@ -31,6 +31,7 @@ data class PokemonCajaUiItem(
     val naturaleza: String,
     val notaStat: String,
     val spriteUrl: String,
+    val battleFrontSpriteUrl: String = spriteUrl,
     val item: String? = null,
     val apodo: String = nombre,
     val movimientos: List<MovimientoUi> = emptyList(),
@@ -78,9 +79,19 @@ fun parsePokemonTipo(typeStr: String): PokemonTipo {
         "normal" -> PokemonTipo("Normal", Color(0xFFA8A878))
         "bug", "bicho" -> PokemonTipo("Bicho", Color(0xFFA6B91A))
         "dragon", "dragón" -> PokemonTipo("Dragón", Color(0xFF6F35FC))
-        "ground", "tierra" -> PokemonTipo("Tierra", Color(0xFFE2BF65))
         "ice", "hielo" -> PokemonTipo("Hielo", Color(0xFF96D9D6))
+        "ground", "tierra" -> PokemonTipo("Tierra", Color(0xFFE2BF65))
         else -> PokemonTipo(typeStr.replaceFirstChar { it.uppercase() }, Color(0xFFA8A878))
+    }
+}
+
+fun formatStatsNote(ivs: Stats, evs: Stats): String {
+    val maxIvsCount = listOf(ivs.hp, ivs.atk, ivs.def, ivs.spa, ivs.spd, ivs.spe).count { it == 31 }
+    val totalEvs = evs.hp + evs.atk + evs.def + evs.spa + evs.spd + evs.spe
+    return if (totalEvs > 0) {
+        "${maxIvsCount}V · ${totalEvs} EVs"
+    } else {
+        "${maxIvsCount}V IVs"
     }
 }
 
@@ -90,31 +101,6 @@ fun Gender.toGenderString(): String = when (this) {
     Gender.NoGender -> "Sin género"
 }
 
-fun String.toGenderEnum(): Gender = when (trim().lowercase()) {
-    "macho", "male" -> Gender.Male
-    "hembra", "female" -> Gender.Female
-    else -> Gender.NoGender
-}
-
-fun formatStatsNote(ivs: Stats, evs: Stats): String {
-    val totalEvs = evs.hp + evs.atk + evs.def + evs.spa + evs.spd + evs.spe
-    val count31Ivs = listOf(ivs.hp, ivs.atk, ivs.def, ivs.spa, ivs.spd, ivs.spe).count { it == 31 }
-    return if (totalEvs > 0) {
-        val parts = mutableListOf<String>()
-        if (evs.hp > 0) parts.add("${evs.hp} PS")
-        if (evs.atk > 0) parts.add("${evs.atk} Atq")
-        if (evs.def > 0) parts.add("${evs.def} Def")
-        if (evs.spa > 0) parts.add("${evs.spa} Atq. Esp")
-        if (evs.spd > 0) parts.add("${evs.spd} Def. Esp")
-        if (evs.spe > 0) parts.add("${evs.spe} Vel")
-        parts.joinToString(" / ")
-    } else if (count31Ivs > 0) {
-        "$count31Ivs V Perfectos"
-    } else {
-        "Sin EVs asignados"
-    }
-}
-
 fun PokemonSpecies.toPokemonCajaUiItem(
     abilities: List<AbilityEntry> = emptyList(),
     natures: List<NatureEntry> = emptyList(),
@@ -122,6 +108,7 @@ fun PokemonSpecies.toPokemonCajaUiItem(
     moves: List<MoveEntry> = emptyList()
 ): PokemonCajaUiItem {
     val sprite = this.boxSpriteUri ?: this.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png"
+    val frontSprite = this.battleFrontSpriteUri ?: this.battleFrontSpritePath ?: sprite
     val defaultAbility = this.abilities.firstOrNull() ?: ""
     val defaultNature = natures.firstOrNull()?.name ?: "Rara"
     val defaultGenderStr = if ("Male" in this.possibleGenders) "Macho" else if ("Female" in this.possibleGenders) "Hembra" else "Sin género"
@@ -139,6 +126,7 @@ fun PokemonSpecies.toPokemonCajaUiItem(
         naturaleza = defaultNature,
         notaStat = "31 IVs",
         spriteUrl = sprite,
+        battleFrontSpriteUrl = frontSprite,
         item = null,
         movimientos = emptyList()
     )
@@ -155,6 +143,7 @@ fun PokemonEntity.toPokemonCajaUiItem(
     val species = speciesList.find { it.id == speciesId }
     val speciesName = species?.name?.replaceFirstChar { it.uppercase() } ?: "Pokémon #$speciesId"
     val sprite = species?.boxSpriteUri ?: species?.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/$speciesId.png"
+    val frontSprite = species?.battleFrontSpriteUri ?: species?.battleFrontSpritePath ?: sprite
     val abilityName = abilitiesList.find { it.id == abilityId }?.name ?: species?.abilities?.firstOrNull() ?: "Desconocida"
     val natureName = naturesList.find { it.id == natureId }?.name ?: "Rara"
     val itemName = itemsList.find { it.id == itemId }?.name
@@ -183,6 +172,7 @@ fun PokemonEntity.toPokemonCajaUiItem(
         naturaleza = natureName,
         notaStat = formatStatsNote(ivs, evs),
         spriteUrl = sprite,
+        battleFrontSpriteUrl = frontSprite,
         item = itemName,
         movimientos = resolvedMoves,
         abilityId = abilityId,
@@ -225,13 +215,17 @@ fun PokemonCajaUiItem.toPokemonEntity(
 
     val entity = PokemonEntity(
         id = id,
-        speciesId = speciesId,
         nickname = apodo.ifBlank { nombre },
         level = nivel.coerceIn(1, 100),
-        gender = genero.toGenderEnum(),
-        natureId = finalNatureId,
+        speciesId = speciesId,
         abilityId = finalAbilityId,
         itemId = matchedItem,
+        natureId = finalNatureId,
+        gender = when (genero) {
+            "Macho" -> Gender.Male
+            "Hembra" -> Gender.Female
+            else -> Gender.NoGender
+        },
         ivs = ivs,
         evs = evs
     )

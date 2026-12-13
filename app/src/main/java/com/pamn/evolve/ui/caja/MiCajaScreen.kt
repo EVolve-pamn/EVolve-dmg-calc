@@ -60,7 +60,6 @@ fun MiCajaScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -69,16 +68,6 @@ fun MiCajaScreen(
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
                 )
-                TextButton(
-                    onClick = { viewModel.setPokePasteModalOpen(true) }
-                ) {
-                    Text(
-                        text = "Importar PokePaste",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF6B2B)
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -352,63 +341,6 @@ fun MiCajaScreen(
                     color = Color.White
                 )
             }
-        }
-
-        if (uiState.isPokePasteModalOpen) {
-            var pokePasteInput by remember { mutableStateOf("") }
-            AlertDialog(
-                onDismissRequest = { viewModel.setPokePasteModalOpen(false) },
-                title = {
-                    Text(
-                        text = "Importar PokePaste / Showdown",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF18181B)
-                    )
-                },
-                text = {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Pega a continuación tu equipo o Pokémon en formato PokePaste / Showdown:",
-                            fontSize = 13.sp,
-                            color = Color(0xFF71717A)
-                        )
-                        OutlinedTextField(
-                            value = pokePasteInput,
-                            onValueChange = { pokePasteInput = it },
-                            placeholder = {
-                                Text(
-                                    "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake\n- Dragon Claw\n- Dragon Dance\n- Stone Edge",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFA1A1AA)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp),
-                            maxLines = 10,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            viewModel.importarPokePaste(pokePasteInput)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B))
-                    ) {
-                        Text("Importar", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { viewModel.setPokePasteModalOpen(false) }) {
-                        Text("Cancelar", color = Color(0xFF71717A))
-                    }
-                }
-            )
         }
 
         uiState.pokePasteResultText?.let { resultText ->

@@ -43,7 +43,6 @@ fun CalculadoraScreen(
 
     val climas = listOf("Ninguno", "Sol", "Lluvia", "Tormenta Arena", "Nieve")
     val estados = listOf("Normal", "Quemado", "Paralizado", "Envenenado")
-    val boosts = listOf("-1", "0", "+1", "+2")
 
     val atacante = uiState.atacante
     val defensor = uiState.defensor
@@ -94,7 +93,7 @@ fun CalculadoraScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Defensor Arriba
+                // Defensor Arriba (Sprite limpio sin elipses negras)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -121,25 +120,18 @@ fun CalculadoraScreen(
                         }
                     }
 
-                    // Sprite Defensor con elipse oscura en la base
+                    // Sprite Defensor limpio
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(110.dp)
+                            .size(100.dp)
                             .clickable { viewModel.setDefensorSheetOpen(true) }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(90.dp)
-                                .height(22.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF22252C))
-                                .align(Alignment.BottomCenter)
-                        )
-                        if (defensor != null && defensor.spriteUrl.isNotBlank()) {
+                        val spriteDefensor = defensor?.battleFrontSpriteUrl?.ifBlank { null } ?: defensor?.spriteUrl ?: ""
+                        if (spriteDefensor.isNotBlank()) {
                             AsyncImage(
-                                model = defensor.spriteUrl,
-                                contentDescription = defensor.nombre,
+                                model = spriteDefensor,
+                                contentDescription = defensor?.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
                         } else {
@@ -158,31 +150,24 @@ fun CalculadoraScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Atacante Abajo
+                // Atacante Abajo (Sprite limpio sin elipses negras)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Sprite Atacante con elipse oscura en la base
+                    // Sprite Atacante limpio
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(110.dp)
+                            .size(100.dp)
                             .clickable { viewModel.setAtacanteSheetOpen(true) }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(90.dp)
-                                .height(22.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF22252C))
-                                .align(Alignment.BottomCenter)
-                        )
-                        if (atacante != null && atacante.spriteUrl.isNotBlank()) {
+                        val spriteAtacante = atacante?.battleFrontSpriteUrl?.ifBlank { null } ?: atacante?.spriteUrl ?: ""
+                        if (spriteAtacante.isNotBlank()) {
                             AsyncImage(
-                                model = atacante.spriteUrl,
-                                contentDescription = atacante.nombre,
+                                model = spriteAtacante,
+                                contentDescription = atacante?.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
                         } else {
@@ -392,7 +377,7 @@ fun CalculadoraScreen(
             }
         }
 
-        // 4. Sección inferior de Condiciones y Modificadores de combate
+        // 4. Sección inferior: Condiciones y Modificadores de combate
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -412,7 +397,49 @@ fun CalculadoraScreen(
                     color = Color(0xFF18181B)
                 )
 
-                // Clima
+                // 4.1 PRIMER LUGAR: Modificaciones de características (Boosts completos de -6 a +6)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Modificaciones (Boosts)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF18181B)
+                        )
+                        TextButton(onClick = { viewModel.resetBoosts() }) {
+                            Text("Restablecer", fontSize = 12.sp, color = Color(0xFFFF6B2B), fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    StatStepperRow(
+                        label = "Ataque (Atk - Atacante)",
+                        value = uiState.boostAtkAtacante,
+                        onValueChange = { viewModel.setBoostAtkAtacante(it) }
+                    )
+                    StatStepperRow(
+                        label = "Atq. Especial (SpA - Atacante)",
+                        value = uiState.boostSpAAtacante,
+                        onValueChange = { viewModel.setBoostSpAAtacante(it) }
+                    )
+                    StatStepperRow(
+                        label = "Defensa (Def - Defensor)",
+                        value = uiState.boostDefDefensor,
+                        onValueChange = { viewModel.setBoostDefDefensor(it) }
+                    )
+                    StatStepperRow(
+                        label = "Def. Especial (SpD - Defensor)",
+                        value = uiState.boostSpDDefensor,
+                        onValueChange = { viewModel.setBoostSpDDefensor(it) }
+                    )
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
+
+                // 4.2 DEBAJO: Clima
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(text = "Clima", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(
@@ -437,7 +464,7 @@ fun CalculadoraScreen(
                     }
                 }
 
-                // Estado del Atacante
+                // 4.3 DEBAJO: Estado del Atacante
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(text = "Estado del Atacante", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(
@@ -462,7 +489,7 @@ fun CalculadoraScreen(
                     }
                 }
 
-                // Estado del Defensor
+                // 4.4 DEBAJO: Estado del Defensor
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(text = "Estado del Defensor", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(
@@ -487,59 +514,7 @@ fun CalculadoraScreen(
                     }
                 }
 
-                // Boost Ataque
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "Ataque (Atacante)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        boosts.forEach { b ->
-                            val isSel = uiState.boostAtaque == b
-                            FilterChip(
-                                selected = isSel,
-                                onClick = { viewModel.setBoostAtaque(b) },
-                                label = { Text(b, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color(0xFFF0F0F2),
-                                    selectedContainerColor = Color(0xFFFF6B2B),
-                                    labelColor = Color(0xFF18181B),
-                                    selectedLabelColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
-
-                // Boost Defensa
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "Defensa (Defensor)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        boosts.forEach { b ->
-                            val isSel = uiState.boostDefensa == b
-                            FilterChip(
-                                selected = isSel,
-                                onClick = { viewModel.setBoostDefensa(b) },
-                                label = { Text(b, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color(0xFFF0F0F2),
-                                    selectedContainerColor = Color(0xFFFF6B2B),
-                                    labelColor = Color(0xFF18181B),
-                                    selectedLabelColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
-
-                // Golpe Crítico Switch
+                // 4.5 DEBAJO: Golpe Crítico Switch
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -583,6 +558,69 @@ fun CalculadoraScreen(
             },
             onDismiss = { viewModel.setDefensorSheetOpen(false) }
         )
+    }
+}
+
+@Composable
+fun StatStepperRow(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color(0xFF18181B)
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconButton(
+                onClick = { onValueChange(value - 1) },
+                enabled = value > -6,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (value > -6) Color(0xFFF0F0F2) else Color(0xFFE4E4E7))
+            ) {
+                Text("-", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (value > -6) Color(0xFF18181B) else Color(0xFFA1A1AA))
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (value != 0) Color(0xFFFF6B2B) else Color(0xFFF0F0F2)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (value > 0) "+$value" else "$value",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (value != 0) Color.White else Color(0xFF18181B)
+                )
+            }
+
+            IconButton(
+                onClick = { onValueChange(value + 1) },
+                enabled = value < 6,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (value < 6) Color(0xFFF0F0F2) else Color(0xFFE4E4E7))
+            ) {
+                Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (value < 6) Color(0xFF18181B) else Color(0xFFA1A1AA))
+            }
+        }
     }
 }
 
@@ -661,9 +699,10 @@ fun PokemonSelectionSheet(
                                         .background(Color(0xFFF0F0F2)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (pokemon.spriteUrl.isNotBlank()) {
+                                    val spriteToShow = if (pokemon.battleFrontSpriteUrl.isNotBlank()) pokemon.battleFrontSpriteUrl else pokemon.spriteUrl
+                                    if (spriteToShow.isNotBlank()) {
                                         AsyncImage(
-                                            model = pokemon.spriteUrl,
+                                            model = spriteToShow,
                                             contentDescription = pokemon.nombre,
                                             modifier = Modifier.size(44.dp)
                                         )

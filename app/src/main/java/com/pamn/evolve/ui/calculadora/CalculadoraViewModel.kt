@@ -43,8 +43,10 @@ data class CalculadoraUiState(
     val climaSeleccionado: String = "Ninguno",
     val estadoAtacante: String = "Normal",
     val estadoDefensor: String = "Normal",
-    val boostAtaque: String = "0",
-    val boostDefensa: String = "0",
+    val boostAtkAtacante: Int = 0,
+    val boostSpAAtacante: Int = 0,
+    val boostDefDefensor: Int = 0,
+    val boostSpDDefensor: Int = 0,
     val esGolpeCritico: Boolean = false,
     val damageResult: DamageResult? = null,
     val isAtacanteSheetOpen: Boolean = false,
@@ -222,9 +224,6 @@ class CalculadoraViewModel(
         val atacanteTypes = speciesAtacante?.types ?: atacante.tipos.map { it.nombre }
         val defensorTypes = speciesDefensor?.types ?: defensor.tipos.map { it.nombre }
 
-        val atkBoostInt = state.boostAtaque.toIntOrNull() ?: 0
-        val defBoostInt = state.boostDefensa.toIntOrNull() ?: 0
-
         val listCalculada = state.movimientosAtacante.mapIndexed { idx, movCalc ->
             val selectedMoveEntry = movesCache.find { move ->
                 move.name.equals(movCalc.nombre, ignoreCase = true)
@@ -233,15 +232,19 @@ class CalculadoraViewModel(
             val moveCategory = selectedMoveEntry?.damageCategory ?: movCalc.categoria
             val movePower = selectedMoveEntry?.power ?: movCalc.potencia.toIntOrNull() ?: 0
 
+            val isPhysical = moveCategory.equals("physical", ignoreCase = true) || moveCategory.equals("físico", ignoreCase = true)
+            val atkStage = if (isPhysical) state.boostAtkAtacante else state.boostSpAAtacante
+            val defStage = if (isPhysical) state.boostDefDefensor else state.boostSpDDefensor
+
             val res = DamageCalculator.calculateDamage(
                 attackerLevel = atacante.nivel,
                 attackerStats = statsAtacante,
                 attackerTypes = atacanteTypes,
                 attackerStatus = state.estadoAtacante,
-                attackerAtkBoost = atkBoostInt,
+                attackerAtkBoost = atkStage,
                 defenderStats = statsDefensor,
                 defenderTypes = defensorTypes,
-                defenderDefBoost = defBoostInt,
+                defenderDefBoost = defStage,
                 moveType = moveType,
                 moveCategory = moveCategory,
                 movePower = movePower,
@@ -348,13 +351,35 @@ class CalculadoraViewModel(
         recalculateDamage()
     }
 
-    fun setBoostAtaque(boost: String) {
-        _uiState.update { it.copy(boostAtaque = boost) }
+    fun setBoostAtkAtacante(value: Int) {
+        _uiState.update { it.copy(boostAtkAtacante = value.coerceIn(-6, 6)) }
         recalculateDamage()
     }
 
-    fun setBoostDefensa(boost: String) {
-        _uiState.update { it.copy(boostDefensa = boost) }
+    fun setBoostSpAAtacante(value: Int) {
+        _uiState.update { it.copy(boostSpAAtacante = value.coerceIn(-6, 6)) }
+        recalculateDamage()
+    }
+
+    fun setBoostDefDefensor(value: Int) {
+        _uiState.update { it.copy(boostDefDefensor = value.coerceIn(-6, 6)) }
+        recalculateDamage()
+    }
+
+    fun setBoostSpDDefensor(value: Int) {
+        _uiState.update { it.copy(boostSpDDefensor = value.coerceIn(-6, 6)) }
+        recalculateDamage()
+    }
+
+    fun resetBoosts() {
+        _uiState.update {
+            it.copy(
+                boostAtkAtacante = 0,
+                boostSpAAtacante = 0,
+                boostDefDefensor = 0,
+                boostSpDDefensor = 0
+            )
+        }
         recalculateDamage()
     }
 
