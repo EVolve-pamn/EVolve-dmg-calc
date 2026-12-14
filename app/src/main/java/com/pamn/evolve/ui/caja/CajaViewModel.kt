@@ -35,6 +35,7 @@ class CajaViewModel(
     private var naturesCache: List<NatureEntry> = emptyList()
     private var userPokemonCache: List<PokemonEntity> = emptyList()
     private var moveIdsCache: Map<Int, List<Int>> = emptyMap()
+    private var boxPokemonOrder: List<Int> = emptyList()
 
     init {
         if (userRepository != null && catalogRepository != null) {
@@ -74,7 +75,11 @@ class CajaViewModel(
 
         // Observe User Saved Box Pokemon
         viewModelScope.launch {
-            userRepo.observePokemon().collect { entities ->
+            combine(userRepo.observePokemon(), userRepo.observePokeBoxEntries()) { entities, boxEntries ->
+                boxPokemonOrder = boxEntries.map { it.pokemonId }
+                val orderById = boxPokemonOrder.withIndex().associate { it.value to it.index }
+                entities.sortedBy { orderById[it.id] ?: Int.MAX_VALUE }
+            }.collect { entities ->
                 userPokemonCache = entities
                 val newMoveIdsMap = mutableMapOf<Int, List<Int>>()
                 for (entity in entities) {
@@ -137,6 +142,27 @@ class CajaViewModel(
         val selected = _uiState.value.pokemonList.find { it.id == id }
         _uiState.update {
             it.copy(pokemonSeleccionado = selected)
+        }
+    }
+
+    fun reordenarPokemon(sourceId: Int, targetId: Int) {
+        val userRepo = userRepository ?: return
+        val currentIds = _uiState.value.pokemonList.map { it.id }
+        val sourceIndex = currentIds.indexOf(sourceId)
+        val targetIndex = currentIds.indexOf(targetId)
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return
+
+        val reordered = currentIds.toMutableList().apply {
+            removeAt(sourceIndex)
+            val insertionIndex = if (sourceIndex < targetIndex) targetIndex - 1 else targetIndex
+            add(insertionIndex, sourceId)
+        }
+        viewModelScope.launch {
+            try {
+                userRepo.reorderPokeBox(reordered)
+            } catch (exception: Exception) {
+                exception.printStackTrace()
+            }
         }
     }
 

@@ -108,7 +108,17 @@ class UserDataRepository(
     }
 
     fun observeTeams() = userDao.observeTeamsWithPokemon()
+    fun observeTeamPokemonOrder() = userDao.observeTeamPokemonOrder()
     fun observePokeBox() = userDao.observePokeBox()
+
+    suspend fun reorderTeamPokemon(teamId: Int, pokemonIds: List<Int>) = withContext(Dispatchers.IO) {
+        require(teamId > 0) { "A valid team id is required" }
+        userDao.reorderTeamPokemon(teamId, pokemonIds)
+    }
+
+    suspend fun reorderPokeBox(pokemonIds: List<Int>) = withContext(Dispatchers.IO) {
+        userDao.reorderPokeBox(pokemonIds)
+    }
 
     suspend fun addPokemonToBox(pokemonId: Int) = withContext(Dispatchers.IO) {
         userDao.addPokemonToPokeBox(pokemonId)

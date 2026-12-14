@@ -39,6 +39,23 @@ interface UserDataDao {
     @Query("SELECT EXISTS(SELECT 1 FROM team_pokemon WHERE teamId = :teamId AND pokemonId = :pokemonId)")
     suspend fun isPokemonInTeam(teamId: Int, pokemonId: Int): Boolean
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveTeamPokemon(refs: List<TeamPokemonCrossRef>)
+    @Query("SELECT * FROM team_pokemon WHERE teamId = :teamId ORDER BY slot")
+    suspend fun getTeamPokemonOrder(teamId: Int): List<TeamPokemonCrossRef>
+    @Query("SELECT * FROM team_pokemon ORDER BY teamId, slot")
+    fun observeTeamPokemonOrder(): Flow<List<TeamPokemonCrossRef>>
+    @Query("UPDATE team_pokemon SET slot = slot + 100000 WHERE teamId = :teamId")
+    suspend fun moveTeamSlotsToTemporaryRange(teamId: Int)
+    @Query("UPDATE team_pokemon SET slot = :slot WHERE teamId = :teamId AND pokemonId = :pokemonId")
+    suspend fun setTeamPokemonSlot(teamId: Int, pokemonId: Int, slot: Int)
+    @Transaction
+    suspend fun reorderTeamPokemon(teamId: Int, pokemonIds: List<Int>) {
+        val currentIds = getTeamPokemonOrder(teamId).map { it.pokemonId }
+        require(currentIds.size == pokemonIds.size && currentIds.toSet() == pokemonIds.toSet()) {
+            "The reordered team must contain each current Pokémon exactly once"
+        }
+        moveTeamSlotsToTemporaryRange(teamId)
+        pokemonIds.forEachIndexed { slot, pokemonId -> setTeamPokemonSlot(teamId, pokemonId, slot) }
+    }
     @Query("DELETE FROM team_pokemon WHERE teamId = :teamId") suspend fun clearTeam(teamId: Int)
     @Query("DELETE FROM team_pokemon WHERE teamId = :teamId AND pokemonId = :pokemonId")
     suspend fun removePokemonFromTeam(teamId: Int, pokemonId: Int)
@@ -54,6 +71,28 @@ interface UserDataDao {
     fun observePokeBox(): Flow<PokeBoxWithPokemon?>
     @Query("SELECT * FROM poke_box_pokemon WHERE boxId = 1 ORDER BY position")
     fun observePokeBoxEntries(): Flow<List<PokeBoxPokemonCrossRef>>
+    @Query("SELECT * FROM poke_box_pokemon WHERE boxId = 1 ORDER BY position")
+    suspend fun getPokeBoxOrder(): List<PokeBoxPokemonCrossRef>
+    @Query("UPDATE poke_box_pokemon SET position = position + 100000 WHERE boxId = 1")
+    suspend fun moveBoxPositionsToTemporaryRange()
+    @Query("UPDATE poke_box_pokemon SET position = :position WHERE boxId = 1 AND pokemonId = :pokemonId")
+    suspend fun setPokeBoxPokemonPosition(pokemonId: Int, position: Int)
+    @Transaction
+    suspend fun reorderPokeBox(pokemonIds: List<Int>) {
+        require(pokemonIds.distinct().size == pokemonIds.size) { "A Pokémon cannot appear twice in the box order" }
+        ensurePokeBox(PokeBoxEntity())
+        val existingIds = getPokeBoxOrder().map { it.pokemonId }.toSet()
+        var nextPosition = nextBoxPosition()
+        pokemonIds.filterNot { it in existingIds }.forEach { pokemonId ->
+            addPokemonToBox(PokeBoxPokemonCrossRef(pokemonId = pokemonId, position = nextPosition++))
+        }
+        val currentIds = getPokeBoxOrder().map { it.pokemonId }
+        require(currentIds.size == pokemonIds.size && currentIds.toSet() == pokemonIds.toSet()) {
+            "The reordered box must contain each current Pokémon exactly once"
+        }
+        moveBoxPositionsToTemporaryRange()
+        pokemonIds.forEachIndexed { position, pokemonId -> setPokeBoxPokemonPosition(pokemonId, position) }
+    }
 
     @Query("SELECT * FROM pokemon WHERE id = :id LIMIT 1") suspend fun getPokemon(id: Int): PokemonEntity?
     @Transaction

@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -35,6 +36,8 @@ fun MiCajaScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var pendingDeletePokemonId by remember { mutableStateOf<Int?>(null) }
+    val reorderController = remember { ReorderDragController() }
+    reorderController.onMove = viewModel::reordenarPokemon
 
     Box(
         modifier = modifier
@@ -291,8 +294,11 @@ fun MiCajaScreen(
                     val isSelected = item.id == uiState.pokemonSeleccionado?.id
                     Box(
                         modifier = Modifier
+                            .animateItem()
                             .aspectRatio(1f)
                             .heightIn(min = 48.dp)
+                                .then(reorderController.modifierFor(item.id))
+                                .alpha(if (reorderController.draggedId == item.id) 0.35f else 1f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) Color(0xFF09090B) else Color.White)
                             .clickable { viewModel.seleccionarPokemon(item.id) },
@@ -301,7 +307,9 @@ fun MiCajaScreen(
                         AsyncImage(
                             model = item.spriteUrl,
                             contentDescription = item.nombre,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier
+                                .size(44.dp)
+                                .alpha(if (reorderController.draggedId == item.id) 0f else 1f)
                         )
                     }
                 }
@@ -446,6 +454,10 @@ fun MiCajaScreen(
                 }
             )
         }
+        DraggedPokemonOverlay(
+            controller = reorderController,
+            pokemon = uiState.pokemonList.firstOrNull { it.id == reorderController.draggedId }
+        )
     }
 }
 

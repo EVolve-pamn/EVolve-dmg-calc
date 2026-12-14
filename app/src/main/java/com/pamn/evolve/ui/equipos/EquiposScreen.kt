@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -36,8 +37,10 @@ import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.BackArrowIcon
 import com.pamn.evolve.ui.caja.CloseXMarkIcon
 import com.pamn.evolve.ui.caja.CopyIcon
+import com.pamn.evolve.ui.caja.DraggedPokemonOverlay
 import com.pamn.evolve.ui.caja.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.ReorderDragController
 import com.pamn.evolve.ui.caja.parsePokemonTipo
 import com.pamn.evolve.ui.calculadora.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
@@ -119,6 +122,9 @@ fun EquiposScreen(
             onEditarPokemonClick = onEditarPokemonClick,
             onRemovePokemon = { pokeId ->
                 viewModel.solicitarEliminarPokemonDeEquipo(selectedTeam.teamEntity.id, pokeId)
+            },
+            onMovePokemon = { sourceId, targetId ->
+                viewModel.reordenarPokemonEnEquipo(selectedTeam.teamEntity.id, sourceId, targetId)
             },
             onAddPokemonToTeam = { pokeId ->
                 viewModel.addPokemonToTeam(selectedTeam.teamEntity.id, pokeId)
@@ -332,6 +338,7 @@ fun EquipoDetalleView(
     onBack: () -> Unit,
     onEditarPokemonClick: (PokemonCajaUiItem) -> Unit,
     onRemovePokemon: (Int) -> Unit,
+    onMovePokemon: (Int, Int) -> Unit,
     onAddPokemonToTeam: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -341,15 +348,18 @@ fun EquipoDetalleView(
     var isAddSheetOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val reorderController = remember { ReorderDragController() }
+    reorderController.onMove = onMovePokemon
 
     val tabs = listOf("Equipo", "Debilidades", "Cobertura")
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFFF5F5F7))
-            .padding(16.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF5F5F7))
+                .padding(16.dp)
+        ) {
         // Cabecera superior: Botón volver + Nombre del equipo + Botón Exportar PokePaste
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -477,14 +487,23 @@ fun EquipoDetalleView(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(totalGridItems) { idx ->
+                    items(
+                        count = totalGridItems,
+                        key = { idx ->
+                            if (idx < teamMembers.size) "pokemon-${teamMembers[idx].id}" else "add-pokemon-slot"
+                        }
+                    ) { idx ->
                         if (idx < teamMembers.size) {
                             val poke = teamMembers[idx]
                             val slotFormatted = String.format(java.util.Locale.US, "%02d", idx + 1)
                             var isMenuExpanded by remember { mutableStateOf(false) }
 
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fillMaxWidth()
+                                    .then(reorderController.modifierFor(poke.id))
+                                    .alpha(if (reorderController.draggedId == poke.id) 0.35f else 1f),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -510,7 +529,9 @@ fun EquipoDetalleView(
                                             AsyncImage(
                                                 model = poke.spriteUrl,
                                                 contentDescription = poke.nombre,
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .alpha(if (reorderController.draggedId == poke.id) 0f else 1f)
                                             )
                                         }
 
@@ -779,6 +800,11 @@ fun EquipoDetalleView(
                 }
             }
         }
+    }
+    DraggedPokemonOverlay(
+        controller = reorderController,
+        pokemon = team.pokemonList.firstOrNull { it.id == reorderController.draggedId }
+    )
     }
 }
 

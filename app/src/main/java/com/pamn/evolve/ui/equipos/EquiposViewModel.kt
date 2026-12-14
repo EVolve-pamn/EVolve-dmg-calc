@@ -94,8 +94,9 @@ class EquiposViewModel(
             combine(
                 userRepo.observeTeams(),
                 userRepo.observePokemon(),
-                catalogFlow
-            ) { teamsWithPoke, userPokemonEntities, catalogData ->
+                catalogFlow,
+                userRepo.observeTeamPokemonOrder()
+            ) { teamsWithPoke, userPokemonEntities, catalogData, teamPokemonOrder ->
                 val speciesList = catalogData.species
                 val abilitiesList = catalogData.abilities
                 val movesList = catalogData.moves
@@ -130,8 +131,11 @@ class EquiposViewModel(
                     )
                 }
 
+                val slotByTeamAndPokemon = teamPokemonOrder.associate { (it.teamId to it.pokemonId) to it.slot }
                 val equipoUiList = teamsWithPoke.mapIndexed { index, twp ->
-                    val teamPokeUiList = twp.pokemon.map { entity ->
+                    val teamPokeUiList = twp.pokemon
+                        .sortedBy { entity -> slotByTeamAndPokemon[twp.team.id to entity.id] ?: Int.MAX_VALUE }
+                        .map { entity ->
                         val moveIds = moveIdsMap[entity.id] ?: emptyList()
                         entity.toPokemonCajaUiItem(
                             speciesList = speciesList,
@@ -277,6 +281,31 @@ class EquiposViewModel(
                 _uiState.update { it.copy(isAddPokemonToTeamSheetOpen = false) }
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+    }
+
+    fun reordenarPokemonEnEquipo(teamId: Int, sourceId: Int, targetId: Int) {
+        val userRepo = userRepository ?: return
+        val currentIds = _uiState.value.equiposList
+            .firstOrNull { it.teamEntity.id == teamId }
+            ?.pokemonList
+            ?.map { it.id }
+            ?: return
+        val sourceIndex = currentIds.indexOf(sourceId)
+        val targetIndex = currentIds.indexOf(targetId)
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return
+
+        val reordered = currentIds.toMutableList().apply {
+            removeAt(sourceIndex)
+            val insertionIndex = if (sourceIndex < targetIndex) targetIndex - 1 else targetIndex
+            add(insertionIndex, sourceId)
+        }
+        viewModelScope.launch {
+            try {
+                userRepo.reorderTeamPokemon(teamId, reordered)
+            } catch (exception: Exception) {
+                exception.printStackTrace()
             }
         }
     }
