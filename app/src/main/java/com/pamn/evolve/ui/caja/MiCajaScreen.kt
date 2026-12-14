@@ -1,6 +1,7 @@
 package com.pamn.evolve.ui.caja
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.pamn.evolve.ui.calculadora.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
 import java.util.Locale
 
@@ -84,8 +86,10 @@ fun MiCajaScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Tarjeta: Pokémon Seleccionado (si hay algún Pokémon en la caja)
+            // Tarjeta: Pokémon Seleccionado (plegable con botón Detalles/Ocultar)
             uiState.pokemonSeleccionado?.let { selected ->
+                var isPreviewExpanded by remember(selected.id) { mutableStateOf(false) }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -94,7 +98,8 @@ fun MiCajaScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -108,15 +113,30 @@ fun MiCajaScreen(
                                 color = Color(0xFFA1A1AA),
                                 letterSpacing = 1.sp
                             )
-                            Text(
-                                text = selected.numeroPokedex,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFA1A1AA)
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { isPreviewExpanded = !isPreviewExpanded },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.heightIn(min = 28.dp)
+                                ) {
+                                    Text(
+                                        text = if (isPreviewExpanded) "Ocultar" else "Detalles",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFF6B2B)
+                                    )
+                                }
+                                Text(
+                                    text = selected.numeroPokedex,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFA1A1AA)
+                                )
+                            }
                         }
-
-                        Spacer(modifier = Modifier.height(16.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -180,28 +200,112 @@ fun MiCajaScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        // Bloque desplegable con animación suave para movimientos y estadísticas
+                        AnimatedVisibility(visible = isPreviewExpanded) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Spacer(modifier = Modifier.height(4.dp))
 
-                        Text(
-                            text = selected.habilidad,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        val detailsText = buildString {
-                            append("${selected.naturaleza} · ${selected.notaStat}")
-                            if (!selected.item.isNullOrBlank()) {
-                                append(" · ${selected.item}")
+                                // Los 4 movimientos en cuadrícula 2x2
+                                val movesChunks = selected.movimientos.take(4).chunked(2)
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    movesChunks.forEach { rowMoves ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            rowMoves.forEach { mov ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(Color(0xFF27272A))
+                                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(8.dp)
+                                                                .clip(CircleShape)
+                                                                .background(mov.colorTipo)
+                                                        )
+                                                        Text(
+                                                            text = mov.nombre,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.White,
+                                                            maxLines = 1,
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (rowMoves.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Las 6 estadísticas finales calculadas en una única fila horizontal
+                                val calculatedStats = DamageCalculator.calculateStats(
+                                    baseStats = mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80),
+                                    level = selected.nivel,
+                                    ivs = selected.ivs,
+                                    evs = selected.evs,
+                                    nature = null,
+                                    item = selected.item
+                                )
+                                val statItems = listOf(
+                                    "PS" to calculatedStats.hp,
+                                    "ATK" to calculatedStats.atk,
+                                    "DEF" to calculatedStats.def,
+                                    "SPA" to calculatedStats.spa,
+                                    "SPD" to calculatedStats.spd,
+                                    "SPE" to calculatedStats.spe
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    statItems.forEach { (label, value) ->
+                                        Card(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFF27272A)),
+                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFA1A1AA)
+                                                )
+                                                Text(
+                                                    text = value.toString(),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        Text(
-                            text = detailsText,
-                            fontSize = 12.sp,
-                            color = Color(0xFFA1A1AA)
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -272,37 +376,6 @@ fun MiCajaScreen(
                 }
             }
 
-            // Tarjeta 4: Estado vacío de la caja si pokedexNacional.isNotEmpty() y pokemonList.isEmpty()
-            if (uiState.pokedexNacional.isNotEmpty() && uiState.pokemonList.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "¡Tu caja está vacía!",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF18181B)
-                        )
-                        Text(
-                            text = "Comienza añadiendo Pokémon a tu PC pulsando el botón '+ Añadir Pokémon' a continuación.",
-                            fontSize = 13.sp,
-                            color = Color(0xFF71717A),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(20.dp))
 
             // Cabecera sección inferior: "Tus Pokémon"
@@ -326,7 +399,7 @@ fun MiCajaScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Rejilla inferior (LazyVerticalGrid)
+            // Rejilla inferior (LazyVerticalGrid) con sprite de caja intacto
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
                 modifier = Modifier
@@ -416,7 +489,7 @@ fun MiCajaScreen(
                             onValueChange = { pokePasteInput = it },
                             placeholder = {
                                 Text(
-                                    "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake\n- Dragon Claw\n- Dragon Dance\n- Stone Edge",
+                                    "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake\n- Dragon Claw\n- Stone Edge\n- Swords Dance",
                                     fontSize = 11.sp,
                                     color = Color(0xFFA1A1AA)
                                 )

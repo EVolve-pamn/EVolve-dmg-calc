@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -419,9 +420,9 @@ fun CalculadoraScreen(
         // 4. Sección inferior: Condiciones y Modificadores de combate en orden estricto solicitado:
         // 1. Golpe crítico
         // 2. Clima (dos filas)
-        // 3. Estado del atacante
+        // 3. Estado del atacante (dos filas)
         // 4. Boosts / Modificadores
-        // 5. Estado del defensor
+        // 5. Estado del defensor (dos filas)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -770,24 +771,60 @@ fun PokemonSelectionSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredList = remember(pokemonList, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isBlank()) pokemonList
+        else pokemonList.filter {
+            it.apodo.lowercase().contains(q) || it.nombre.lowercase().contains(q)
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            searchQuery = ""
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = Color(0xFFF5F5F7)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.7f)
+                .fillMaxHeight(0.8f)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
                 text = title,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF18181B)
+            )
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Buscar por nombre o apodo...", color = Color(0xFFA1A1AA)) },
+                leadingIcon = { SearchIcon(modifier = Modifier.size(20.dp), tint = Color(0xFF71717A)) },
+                trailingIcon = {
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            CloseIcon(modifier = Modifier.size(16.dp), tint = Color(0xFF71717A))
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(24.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    disabledContainerColor = Color.White,
+                    focusedBorderColor = Color(0xFFE4E4E7),
+                    unfocusedBorderColor = Color(0xFFE4E4E7)
+                )
             )
 
             if (pokemonList.isEmpty()) {
@@ -801,6 +838,21 @@ fun PokemonSelectionSheet(
                         text = "No tienes Pokémon en tu caja. Añade Pokémon desde la sección 'Mi caja' para usarlos en la calculadora.",
                         fontSize = 14.sp,
                         color = Color(0xFF71717A),
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else if (filteredList.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No se encontraron Pokémon",
+                        fontSize = 14.sp,
+                        color = Color(0xFF71717A),
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -812,12 +864,15 @@ fun PokemonSelectionSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(pokemonList, key = { it.id }) { pokemon ->
+                    items(filteredList, key = { it.id }) { pokemon ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable { onSelect(pokemon) },
+                                .clickable {
+                                    searchQuery = ""
+                                    onSelect(pokemon)
+                                },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -907,6 +962,35 @@ fun TipoChip(nombre: String, color: Color) {
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
+    }
+}
+
+@Composable
+fun SearchIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 2.dp.toPx()
+        drawCircle(
+            color = tint,
+            radius = size.width * 0.35f,
+            center = Offset(size.width * 0.4f, size.height * 0.4f),
+            style = Stroke(width = strokeWidth)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.65f, size.height * 0.65f),
+            end = Offset(size.width * 0.9f, size.height * 0.9f),
+            strokeWidth = strokeWidth * 1.2f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun CloseIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 2.dp.toPx()
+        drawLine(color = tint, start = Offset(size.width * 0.2f, size.height * 0.2f), end = Offset(size.width * 0.8f, size.height * 0.8f), strokeWidth = strokeWidth * 1.2f, cap = StrokeCap.Round)
+        drawLine(color = tint, start = Offset(size.width * 0.8f, size.height * 0.2f), end = Offset(size.width * 0.2f, size.height * 0.8f), strokeWidth = strokeWidth * 1.2f, cap = StrokeCap.Round)
     }
 }
 
