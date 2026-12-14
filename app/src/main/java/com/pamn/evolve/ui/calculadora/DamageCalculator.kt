@@ -37,9 +37,84 @@ data class DamageResult(
 
 object DamageCalculator {
 
+    fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
+        "planta", "grass" -> "grass"
+        "veneno", "poison" -> "poison"
+        "fuego", "fire" -> "fire"
+        "agua", "water" -> "water"
+        "volador", "flying" -> "flying"
+        "eléctrico", "electrico", "electric" -> "electric"
+        "lucha", "fighting" -> "fighting"
+        "acero", "steel" -> "steel"
+        "roca", "rock" -> "rock"
+        "siniestro", "dark" -> "dark"
+        "psíquico", "psiquico", "psychic" -> "psychic"
+        "hada", "fairy" -> "fairy"
+        "fantasma", "ghost" -> "ghost"
+        "normal" -> "normal"
+        "bicho", "bug" -> "bug"
+        "dragón", "dragon" -> "dragon"
+        "hielo", "ice" -> "ice"
+        "tierra", "ground" -> "ground"
+        else -> name.lowercase().trim()
+    }
+
+    fun normalize(name: String?): String {
+        if (name.isNullOrBlank()) return ""
+        val clean = name.lowercase().trim()
+            .replace(' ', '-')
+            .replace('_', '-')
+            .replace("á", "a")
+            .replace("é", "e")
+            .replace("í", "i")
+            .replace("ó", "o")
+            .replace("ú", "u")
+
+        return when (clean) {
+            // Items
+            "cinta-elegida", "choice-band" -> "choice-band"
+            "gafas-elegidas", "choice-specs" -> "choice-specs"
+            "panuelo-elegido", "choice-scarf" -> "choice-scarf"
+            "vidasfera", "life-orb" -> "life-orb"
+            "cinturon-experto", "expert-belt" -> "expert-belt"
+            "chaleco-asalto", "assault-vest" -> "assault-vest"
+            "sin-objeto", "none" -> ""
+
+            // Abilities
+            "potencia", "potencia-bruta", "huge-power" -> "huge-power"
+            "energia-pura", "pure-power" -> "pure-power"
+            "experto", "technician" -> "technician"
+            "adaptable", "adaptability" -> "adaptability"
+            "agallas", "guts" -> "guts"
+            "compensacion", "multiscale" -> "multiscale"
+            "guardia-espectro", "shadow-shield" -> "shadow-shield"
+            "levitacion", "levitate" -> "levitate"
+            "absorbe-fuego", "flash-fire" -> "flash-fire"
+            "absorbe-agua", "water-absorb" -> "water-absorb"
+            "colector", "storm-drain" -> "storm-drain"
+            "piel-seca", "dry-skin" -> "dry-skin"
+            "absorbe-electr", "absorbe-electricidad", "volt-absorb" -> "volt-absorb"
+            "pararrayos", "lightning-rod" -> "lightning-rod"
+            "electromotor", "motor-drive" -> "motor-drive"
+
+            // Moves
+            "desarme", "knock-off" -> "knock-off"
+            "imagen", "facade" -> "facade"
+            "infortunio", "hex" -> "hex"
+            "carga-toxica", "cargatoxica", "venoshock" -> "venoshock"
+            "acrobata", "acrobatics" -> "acrobatics"
+            "plancha-corporal", "body-press" -> "body-press"
+            "psicocarga", "psyshock" -> "psyshock"
+            "onda-mental", "psystrike" -> "psystrike"
+            "espada-santa", "secret-sword" -> "secret-sword"
+
+            else -> clean
+        }
+    }
+
     fun getTypeMultiplier(moveType: String, defenderType: String): Double {
-        val m = moveType.lowercase().trim()
-        val d = defenderType.lowercase().trim()
+        val m = mapSpanishTypeToEnglish(moveType)
+        val d = mapSpanishTypeToEnglish(defenderType)
         return when (m) {
             "normal" -> when (d) {
                 "rock", "steel" -> 0.5
@@ -155,7 +230,8 @@ object DamageCalculator {
         level: Int,
         ivs: Stats,
         evs: Stats,
-        nature: NatureEntry?
+        nature: NatureEntry?,
+        item: String? = null
     ): CalculatedStats {
         fun calcHp(base: Int, iv: Int, ev: Int): Int {
             if (base == 1) return 1
@@ -184,13 +260,16 @@ object DamageCalculator {
         val baseSpd = baseStats["special-defense"] ?: 80
         val baseSpe = baseStats["speed"] ?: 80
 
+        val speMultiplier = if (normalize(item) == "choice-scarf") 1.5 else 1.0
+        val finalSpe = Math.floor(calcOther("speed", baseSpe, ivs.spe, evs.spe) * speMultiplier).toInt()
+
         return CalculatedStats(
             hp = calcHp(baseHP, ivs.hp, evs.hp),
             atk = calcOther("attack", baseAtk, ivs.atk, evs.atk),
             def = calcOther("defense", baseDef, ivs.def, evs.def),
             spa = calcOther("special-attack", baseSpa, ivs.spa, evs.spa),
             spd = calcOther("special-defense", baseSpd, ivs.spd, evs.spd),
-            spe = calcOther("speed", baseSpe, ivs.spe, evs.spe)
+            spe = finalSpe
         )
     }
 
@@ -198,23 +277,48 @@ object DamageCalculator {
         attackerLevel: Int,
         attackerStats: CalculatedStats,
         attackerTypes: List<String>,
-        attackerStatus: String,
-        attackerAtkBoost: Int,
+        attackerStatus: String = "Normal",
+        attackerAtkBoost: Int = 0,
         defenderStats: CalculatedStats,
         defenderTypes: List<String>,
-        defenderDefBoost: Int,
+        defenderDefBoost: Int = 0,
         moveType: String,
         moveCategory: String,
         movePower: Int?,
-        clima: String,
-        esGolpeCritico: Boolean
+        clima: String = "Ninguno",
+        esGolpeCritico: Boolean = false,
+        moveName: String? = null,
+        attackerItem: String? = null,
+        attackerAbility: String? = null,
+        defenderItem: String? = null,
+        defenderAbility: String? = null,
+        defenderStatus: String = "Normal",
+        attackerSpABoost: Int = attackerAtkBoost,
+        attackerDefBoost: Int = 0,
+        defenderSpDBoost: Int = defenderDefBoost
     ): DamageResult {
         val cat = moveCategory.lowercase().trim()
         val power = movePower ?: 0
 
-        val typeEff = getTotalTypeEffectiveness(moveType, defenderTypes)
-        val isStab = attackerTypes.any { it.equals(moveType, ignoreCase = true) }
-        val stabMult = if (isStab) 1.5 else 1.0
+        val normMoveType = mapSpanishTypeToEnglish(moveType)
+        val normDefAbility = normalize(defenderAbility)
+
+        // Inmunidades por habilidad
+        val isImmuneByAbility = when (normDefAbility) {
+            "levitate" -> normMoveType == "ground"
+            "flash-fire" -> normMoveType == "fire"
+            "water-absorb", "storm-drain", "dry-skin" -> normMoveType == "water"
+            "volt-absorb", "lightning-rod", "motor-drive" -> normMoveType == "electric"
+            else -> false
+        }
+
+        val typeEff = if (isImmuneByAbility) 0.0 else getTotalTypeEffectiveness(moveType, defenderTypes)
+
+        val normAtkAbility = normalize(attackerAbility)
+        val isStab = attackerTypes.any { it.equals(moveType, ignoreCase = true) || mapSpanishTypeToEnglish(it) == normMoveType }
+        val stabMult = if (isStab) {
+            if (normAtkAbility == "adaptability") 2.0 else 1.5
+        } else 1.0
 
         if (cat == "status" || power == 0 || typeEff == 0.0) {
             val statusLabel = if (cat == "status") "Estado" else "Inmune"
@@ -232,34 +336,133 @@ object DamageCalculator {
             )
         }
 
+        val normMoveName = normalize(moveName)
+        val normAtkItem = normalize(attackerItem)
+        val normDefItem = normalize(defenderItem)
+
+        // Modificadores de potencia base de movimientos
+        var modifiedPower = power.toDouble()
+
+        when (normMoveName) {
+            "knock-off" -> {
+                val defHasItem = normDefItem.isNotBlank() && normDefItem != "sin-objeto" && normDefItem != "none"
+                if (defHasItem) {
+                    modifiedPower = Math.floor(modifiedPower * 1.5)
+                }
+            }
+            "facade" -> {
+                val hasStatus = !attackerStatus.equals("Normal", ignoreCase = true) && attackerStatus.isNotBlank()
+                if (hasStatus) {
+                    modifiedPower = Math.floor(modifiedPower * 2.0)
+                }
+            }
+            "hex" -> {
+                val defHasStatus = !defenderStatus.equals("Normal", ignoreCase = true) && defenderStatus.isNotBlank()
+                if (defHasStatus) {
+                    modifiedPower = Math.floor(modifiedPower * 2.0)
+                }
+            }
+            "venoshock" -> {
+                val isPoisoned = defenderStatus.contains("envenenado", ignoreCase = true) ||
+                    defenderStatus.contains("poison", ignoreCase = true) ||
+                    defenderStatus.contains("toxic", ignoreCase = true)
+                if (isPoisoned) {
+                    modifiedPower = Math.floor(modifiedPower * 2.0)
+                }
+            }
+            "acrobatics" -> {
+                val atkHasNoItem = normAtkItem.isBlank() || normAtkItem == "sin-objeto" || normAtkItem == "none"
+                if (atkHasNoItem) {
+                    modifiedPower = Math.floor(modifiedPower * 2.0)
+                }
+            }
+        }
+
+        // Habilidad Technician
+        if (normAtkAbility == "technician" && modifiedPower in 1.0..60.0) {
+            modifiedPower = Math.floor(modifiedPower * 1.5)
+        }
+
         val isPhysical = cat == "physical" || cat == "físico" || cat == "fisico"
-        val rawAtk = if (isPhysical) attackerStats.atk else attackerStats.spa
-        val rawDef = if (isPhysical) defenderStats.def else defenderStats.spd
+        val isBodyPress = normMoveName == "body-press"
+        val isSpecialAgainstPhysicalDef = normMoveName in listOf("psyshock", "psystrike", "secret-sword")
+
+        val rawAtk: Double
+        val atkBoostStage: Int
+
+        if (isBodyPress) {
+            rawAtk = attackerStats.def.toDouble()
+            atkBoostStage = attackerDefBoost
+        } else if (isPhysical) {
+            rawAtk = attackerStats.atk.toDouble()
+            atkBoostStage = attackerAtkBoost
+        } else {
+            rawAtk = attackerStats.spa.toDouble()
+            atkBoostStage = attackerSpABoost
+        }
+
+        val rawDef: Double
+        val defBoostStage: Int
+
+        if (isSpecialAgainstPhysicalDef || isPhysical || isBodyPress) {
+            rawDef = defenderStats.def.toDouble()
+            defBoostStage = defenderDefBoost
+        } else {
+            rawDef = defenderStats.spd.toDouble()
+            defBoostStage = defenderSpDBoost
+        }
 
         fun boostMultiplier(stage: Int): Double = when {
             stage >= 0 -> (2 + stage) / 2.0
             else -> 2.0 / (2 - stage)
         }
 
-        var atkBoostMult = boostMultiplier(attackerAtkBoost)
-        var defBoostMult = boostMultiplier(defenderDefBoost)
+        var atkBoostMult = boostMultiplier(atkBoostStage)
+        var defBoostMult = boostMultiplier(defBoostStage)
 
         if (esGolpeCritico) {
-            if (attackerAtkBoost < 0) atkBoostMult = 1.0
-            if (defenderDefBoost > 0) defBoostMult = 1.0
+            if (atkBoostStage < 0) atkBoostMult = 1.0
+            if (defBoostStage > 0) defBoostMult = 1.0
         }
 
-        val effectiveAtk = Math.max(1, Math.floor(rawAtk * atkBoostMult).toInt())
-        val effectiveDef = Math.max(1, Math.floor(rawDef * defBoostMult).toInt())
+        var effectiveAtk = Math.max(1, Math.floor(rawAtk * atkBoostMult).toInt())
+        var effectiveDef = Math.max(1, Math.floor(rawDef * defBoostMult).toInt())
+
+        // Habilidades modificadoras de Ataque
+        if (isPhysical) {
+            if (normAtkAbility == "huge-power" || normAtkAbility == "pure-power") {
+                effectiveAtk = Math.floor(effectiveAtk * 2.0).toInt()
+            }
+            if (normAtkAbility == "guts") {
+                val hasStatus = !attackerStatus.equals("Normal", ignoreCase = true) && attackerStatus.isNotBlank()
+                if (hasStatus) {
+                    effectiveAtk = Math.floor(effectiveAtk * 1.5).toInt()
+                }
+            }
+        }
+
+        // Objetos modificadores de Ataque / Ataque Especial
+        if (isPhysical && normAtkItem == "choice-band") {
+            effectiveAtk = Math.floor(effectiveAtk * 1.5).toInt()
+        } else if (!isPhysical && !isBodyPress && normAtkItem == "choice-specs") {
+            effectiveAtk = Math.floor(effectiveAtk * 1.5).toInt()
+        }
+
+        // Objeto Assault Vest (Defensa Especial del defensor)
+        val isTargetingSpD = !isPhysical && !isBodyPress && !isSpecialAgainstPhysicalDef
+        if (isTargetingSpD && normDefItem == "assault-vest") {
+            effectiveDef = Math.floor(effectiveDef * 1.5).toInt()
+        }
+
+        val finalPower = Math.max(1, modifiedPower.toInt())
 
         val baseDamage = Math.floor(
             Math.floor(
-                Math.floor((2.0 * attackerLevel / 5.0) + 2.0) * power * effectiveAtk / effectiveDef
+                Math.floor((2.0 * attackerLevel / 5.0) + 2.0) * finalPower * effectiveAtk / effectiveDef
             ) / 50.0
         ).toInt() + 2
 
         var weatherMult = 1.0
-        val normMoveType = moveType.lowercase().trim()
         if (clima.equals("Sol", ignoreCase = true)) {
             if (normMoveType == "fire") weatherMult = 1.5
             if (normMoveType == "water") weatherMult = 0.5
@@ -269,9 +472,29 @@ object DamageCalculator {
         }
 
         val critMult = if (esGolpeCritico) 1.5 else 1.0
-        val burnMult = if (isPhysical && attackerStatus.equals("Quemado", ignoreCase = true)) 0.5 else 1.0
 
-        val combinedModifier = weatherMult * critMult * stabMult * typeEff * burnMult
+        var burnMult = 1.0
+        val isBurned = attackerStatus.equals("Quemado", ignoreCase = true) || attackerStatus.equals("burn", ignoreCase = true)
+        if (isPhysical && isBurned) {
+            val ignoresBurn = normAtkAbility == "guts" || normMoveName == "facade"
+            if (!ignoresBurn) {
+                burnMult = 0.5
+            }
+        }
+
+        var itemDamageMult = 1.0
+        if (normAtkItem == "life-orb") {
+            itemDamageMult *= 1.3
+        } else if (normAtkItem == "expert-belt" && typeEff > 1.0) {
+            itemDamageMult *= 1.2
+        }
+
+        var abilityDamageReduction = 1.0
+        if (normDefAbility == "multiscale" || normDefAbility == "shadow-shield") {
+            abilityDamageReduction *= 0.5
+        }
+
+        val combinedModifier = weatherMult * critMult * stabMult * typeEff * burnMult * itemDamageMult * abilityDamageReduction
 
         val minRollDamage = Math.max(1, Math.floor(Math.floor(baseDamage * 0.85) * combinedModifier).toInt())
         val maxRollDamage = Math.max(1, Math.floor(Math.floor(baseDamage * 1.00) * combinedModifier).toInt())

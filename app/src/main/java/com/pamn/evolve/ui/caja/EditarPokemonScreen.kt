@@ -1,6 +1,7 @@
 package com.pamn.evolve.ui.caja
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +58,10 @@ fun EditarPokemonScreen(
     onBack: () -> Unit = {},
     onGuardar: (PokemonCajaUiItem) -> Unit = {}
 ) {
+    BackHandler(enabled = true) {
+        onBack()
+    }
+
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current

@@ -145,10 +145,9 @@ fun EquiposScreen(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Cabecera: Título 'Equipos guardados' y botones de crear/importar
+                // Cabecera: Título 'Equipos guardados'
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -157,27 +156,6 @@ fun EquiposScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { viewModel.setCrearModalOpen(true, initialTab = 1) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18181B)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("Importar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                        Button(
-                            onClick = { viewModel.setCrearModalOpen(true, initialTab = 0) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("+ Crear", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
                 }
 
                 Text(

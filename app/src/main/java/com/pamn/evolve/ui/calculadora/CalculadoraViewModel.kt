@@ -218,8 +218,8 @@ class CalculadoraViewModel(
         val baseAtacante = speciesAtacante?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
         val baseDefensor = speciesDefensor?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
 
-        val statsAtacante = DamageCalculator.calculateStats(baseAtacante, atacante.nivel, atacante.ivs, atacante.evs, natureAtacante)
-        val statsDefensor = DamageCalculator.calculateStats(baseDefensor, defensor.nivel, defensor.ivs, defensor.evs, natureDefensor)
+        val statsAtacante = DamageCalculator.calculateStats(baseAtacante, atacante.nivel, atacante.ivs, atacante.evs, natureAtacante, atacante.item)
+        val statsDefensor = DamageCalculator.calculateStats(baseDefensor, defensor.nivel, defensor.ivs, defensor.evs, natureDefensor, defensor.item)
 
         val atacanteTypes = speciesAtacante?.types ?: atacante.tipos.map { it.nombre }
         val defensorTypes = speciesDefensor?.types ?: defensor.tipos.map { it.nombre }
@@ -232,24 +232,29 @@ class CalculadoraViewModel(
             val moveCategory = selectedMoveEntry?.damageCategory ?: movCalc.categoria
             val movePower = selectedMoveEntry?.power ?: movCalc.potencia.toIntOrNull() ?: 0
 
-            val isPhysical = moveCategory.equals("physical", ignoreCase = true) || moveCategory.equals("físico", ignoreCase = true)
-            val atkStage = if (isPhysical) state.boostAtkAtacante else state.boostSpAAtacante
-            val defStage = if (isPhysical) state.boostDefDefensor else state.boostSpDDefensor
-
             val res = DamageCalculator.calculateDamage(
                 attackerLevel = atacante.nivel,
                 attackerStats = statsAtacante,
                 attackerTypes = atacanteTypes,
                 attackerStatus = state.estadoAtacante,
-                attackerAtkBoost = atkStage,
+                attackerAtkBoost = state.boostAtkAtacante,
                 defenderStats = statsDefensor,
                 defenderTypes = defensorTypes,
-                defenderDefBoost = defStage,
+                defenderDefBoost = state.boostDefDefensor,
                 moveType = moveType,
                 moveCategory = moveCategory,
                 movePower = movePower,
                 clima = state.climaSeleccionado,
-                esGolpeCritico = state.esGolpeCritico
+                esGolpeCritico = state.esGolpeCritico,
+                moveName = selectedMoveEntry?.name ?: movCalc.nombre,
+                attackerItem = atacante.item,
+                attackerAbility = atacante.habilidad,
+                defenderItem = defensor.item,
+                defenderAbility = defensor.habilidad,
+                defenderStatus = state.estadoDefensor,
+                attackerSpABoost = state.boostSpAAtacante,
+                attackerDefBoost = state.boostAtkAtacante,
+                defenderSpDBoost = state.boostSpDDefensor
             )
 
             MovimientoCalculadoUi(

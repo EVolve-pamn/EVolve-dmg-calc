@@ -85,40 +85,19 @@ fun CalculadoraScreen(
                     .fillMaxWidth()
                     .padding(20.dp)
             ) {
-                // Cabecera con botones de cambio
+                // Defensor Arriba (Tarjeta completa clicable para cambiar defensor)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = { viewModel.setAtacanteSheetOpen(true) }) {
-                        Text(
-                            text = "Cambiar atacante ›",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    TextButton(onClick = { viewModel.setDefensorSheetOpen(true) }) {
-                        Text(
-                            text = "Cambiar defensor ›",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Defensor Arriba (Sprite limpio sin elipses negras)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { viewModel.setDefensorSheetOpen(true) }
+                        .padding(8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = defensor?.apodo ?: defensor?.nombre ?: "Sin Defensor",
@@ -141,9 +120,7 @@ fun CalculadoraScreen(
                     // Sprite Defensor limpio
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clickable { viewModel.setDefensorSheetOpen(true) }
+                        modifier = Modifier.size(100.dp)
                     ) {
                         val spriteDefensor = defensor?.battleFrontSpriteUrl?.ifBlank { null } ?: defensor?.spriteUrl ?: ""
                         if (spriteDefensor.isNotBlank()) {
@@ -185,18 +162,20 @@ fun CalculadoraScreen(
                     }
                 }
 
-                // Atacante Abajo (Sprite limpio sin elipses negras)
+                // Atacante Abajo (Tarjeta completa clicable para cambiar atacante)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { viewModel.setAtacanteSheetOpen(true) }
+                        .padding(8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Sprite Atacante limpio
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clickable { viewModel.setAtacanteSheetOpen(true) }
+                        modifier = Modifier.size(100.dp)
                     ) {
                         val spriteAtacante = atacante?.battleFrontSpriteUrl?.ifBlank { null } ?: atacante?.spriteUrl ?: ""
                         if (spriteAtacante.isNotBlank()) {
@@ -220,7 +199,8 @@ fun CalculadoraScreen(
 
                     Column(
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = atacante?.apodo ?: atacante?.nombre ?: "Sin Atacante",
