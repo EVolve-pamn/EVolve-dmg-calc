@@ -1,5 +1,6 @@
 package com.pamn.evolve.ui.caja
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,18 +8,23 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +42,8 @@ fun MiCajaScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var pendingDeletePokemonId by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val reorderController = remember { ReorderDragController() }
     reorderController.onMove = viewModel::reordenarPokemon
 
@@ -53,7 +61,6 @@ fun MiCajaScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -62,20 +69,10 @@ fun MiCajaScreen(
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
                 )
-                TextButton(
-                    onClick = { viewModel.setPokePasteModalOpen(true) }
-                ) {
-                    Text(
-                        text = "Importar PokePaste",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF6B2B)
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Tarjeta superior: Pokémon Seleccionado
+            // Tarjeta: Pokémon Seleccionado (si hay algún Pokémon en la caja)
             uiState.pokemonSeleccionado?.let { selected ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -87,7 +84,6 @@ fun MiCajaScreen(
                             .fillMaxWidth()
                             .padding(20.dp)
                     ) {
-                        // Fila superior de la tarjeta
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -110,12 +106,10 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Contenido principal de la tarjeta
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Recuadro cuadrado con imagen
                             Box(
                                 modifier = Modifier
                                     .size(96.dp)
@@ -132,7 +126,6 @@ fun MiCajaScreen(
 
                             Spacer(modifier = Modifier.width(16.dp))
 
-                            // Información del Pokémon
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.Center
@@ -151,7 +144,6 @@ fun MiCajaScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                // Chips de tipos
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -177,7 +169,6 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Detalles adicionales (Habilidad, Naturaleza, Stat / Item)
                         Text(
                             text = selected.habilidad,
                             fontSize = 13.sp,
@@ -199,7 +190,6 @@ fun MiCajaScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Fila inferior de la tarjeta (Contador, Botón Eliminar y Botón Editar)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -219,31 +209,43 @@ fun MiCajaScreen(
                                 color = Color(0xFFA1A1AA)
                             )
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { pendingDeletePokemonId = selected.id },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        val text = PokePasteExporter.exportPokemon(selected)
+                                        clipboardManager.setText(AnnotatedString(text))
+                                        Toast.makeText(context, "PokePaste copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF27272A))
                                 ) {
-                                    Text(
-                                        text = "Eliminar",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
+                                    CopyIcon(modifier = Modifier.size(18.dp), tint = Color.White)
+                                }
+
+                                IconButton(
+                                    onClick = { pendingDeletePokemonId = selected.id },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF27272A))
+                                ) {
+                                    CloseXMarkIcon(modifier = Modifier.size(18.dp), tint = Color(0xFFE53935))
                                 }
 
                                 Button(
                                     onClick = { onEditarClick(selected) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp),
+                                    shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
-                                    EditIcon(modifier = Modifier.size(18.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    EditIcon(modifier = Modifier.size(16.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Editar",
                                         fontSize = 14.sp,
@@ -253,6 +255,37 @@ fun MiCajaScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            // Tarjeta 4: Estado vacío de la caja si pokedexNacional.isNotEmpty() y pokemonList.isEmpty()
+            if (uiState.pokedexNacional.isNotEmpty() && uiState.pokemonList.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "¡Tu caja está vacía!",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF18181B)
+                        )
+                        Text(
+                            text = "Comienza añadiendo Pokémon a tu PC pulsando el botón '+ Añadir Pokémon' a continuación.",
+                            fontSize = 13.sp,
+                            color = Color(0xFF71717A),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -297,8 +330,8 @@ fun MiCajaScreen(
                             .animateItem()
                             .aspectRatio(1f)
                             .heightIn(min = 48.dp)
-                                .then(reorderController.modifierFor(item.id))
-                                .alpha(if (reorderController.draggedId == item.id) 0.35f else 1f)
+                            .then(reorderController.modifierFor(item.id))
+                            .alpha(if (reorderController.draggedId == item.id) 0.35f else 1f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) Color(0xFF09090B) else Color.White)
                             .clickable { viewModel.seleccionarPokemon(item.id) },

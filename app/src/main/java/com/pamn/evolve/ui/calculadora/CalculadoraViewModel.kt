@@ -329,6 +329,27 @@ class CalculadoraViewModel(
         recalculateDamage()
     }
 
+    fun intercambiarAtacanteYDefensor() {
+        val current = _uiState.value
+        val oldAtacante = current.atacante
+        val oldDefensor = current.defensor
+        if (oldAtacante == null && oldDefensor == null) return
+
+        _uiState.update {
+            it.copy(
+                atacante = oldDefensor,
+                defensor = oldAtacante,
+                estadoAtacante = it.estadoDefensor,
+                estadoDefensor = it.estadoAtacante,
+                boostAtkAtacante = it.boostDefDefensor,
+                boostSpAAtacante = it.boostSpDDefensor,
+                boostDefDefensor = it.boostAtkAtacante,
+                boostSpDDefensor = it.boostSpAAtacante
+            )
+        }
+        updateAtacanteMovesAndRecalculate()
+    }
+
     fun seleccionarMovimiento(index: Int) {
         _uiState.update { current ->
             val activeResult = current.movimientosCalculados.getOrNull(index)?.damageResult

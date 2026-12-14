@@ -347,15 +347,12 @@ class PokemonRepository(context: Context) {
                     ?: blackWhite?.optionalString("back_default")
                 val boxPath = boxUrl?.let {
                     downloadSprite(it, File(boxDir, "$id-$safeName.${it.spriteExtension()}"))
-                        ?: error("Could not download box sprite for $name")
                 }
                 val battleFrontPath = battleFrontUrl?.let {
                     downloadSprite(it, File(battleDir, "$id-$safeName-front.${it.spriteExtension()}"))
-                        ?: error("Could not download Black and White front sprite for $name")
                 }
                 val battleBackPath = battleBackUrl?.let {
                     downloadSprite(it, File(battleDir, "$id-$safeName-back.${it.spriteExtension()}"))
-                        ?: error("Could not download Black and White back sprite for $name")
                 }
                 found += attachSpriteUris(PokemonSpecies(
                     id = id,

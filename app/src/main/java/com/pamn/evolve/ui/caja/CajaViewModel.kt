@@ -1,5 +1,6 @@
 package com.pamn.evolve.ui.caja
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.pamn.evolve.data.model.Gender
 import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +48,15 @@ class CajaViewModel(
     private fun initRoomData() {
         val catRepo = requireNotNull(catalogRepository)
         val userRepo = requireNotNull(userRepository)
+
+        // Check if catalog in Room is complete
+        viewModelScope.launch(Dispatchers.IO) {
+            val isComplete = catRepo.isCatalogComplete()
+            _uiState.update { it.copy(isCatalogReady = isComplete, syncProgress = if (isComplete) 1f else it.syncProgress) }
+            if (!isComplete) {
+                syncCatalogIfNeeded()
+            }
+        }
 
         // Observe Catalog
         viewModelScope.launch {
@@ -90,6 +101,54 @@ class CajaViewModel(
                 }
                 moveIdsCache = newMoveIdsMap
                 refreshUserPokemonUi()
+            }
+        }
+    }
+
+    fun syncCatalogIfNeeded(force: Boolean = false) {
+        val catRepo = catalogRepository ?: return
+        if (_uiState.value.isSyncing) return
+
+        _uiState.update { it.copy(isSyncing = true, syncErrorMessage = null) }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val initialSaved = catRepo.currentCatalogCount()
+                if (initialSaved > 0) {
+                    val initialRatio = (initialSaved / 2350f).coerceIn(0f, 0.90f)
+                    _uiState.update { current ->
+                        current.copy(syncProgress = maxOf(current.syncProgress, initialRatio))
+                    }
+                }
+
+                catRepo.synchronizeIfNeeded { completed, total ->
+                    val rawProgress = if (total > 0) (completed.toFloat() / total.toFloat()).coerceIn(0f, 0.99f) else 0f
+                    _uiState.update { current ->
+                        current.copy(
+                            isSyncing = true,
+                            syncCompleted = completed,
+                            syncTotal = total,
+                            syncProgress = maxOf(current.syncProgress, rawProgress)
+                        )
+                    }
+                }
+                val isComplete = catRepo.isCatalogComplete()
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        syncErrorMessage = null,
+                        syncProgress = if (isComplete) 1f else it.syncProgress,
+                        isCatalogReady = isComplete
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("CatalogSync", "Error en la sincronización del catálogo", e)
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        syncErrorMessage = e.localizedMessage ?: "Error de red al sincronizar la Pokédex"
+                    )
+                }
             }
         }
     }

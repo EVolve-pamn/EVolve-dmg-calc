@@ -48,6 +48,16 @@ class CatalogRoomRepository(
         entries.map { NatureEntry(it.id, it.name, it.increasedStat?.toStatName(), it.decreasedStat?.toStatName()) }
     }.flowOn(Dispatchers.IO)
 
+    suspend fun isCatalogComplete(): Boolean = withContext(Dispatchers.IO) {
+        catalogDao.speciesCount() > 0 && catalogDao.moveCount() > 0 &&
+            catalogDao.abilityCount() > 0 && catalogDao.itemCount() > 0 && catalogDao.natureCount() > 0
+    }
+
+    suspend fun currentCatalogCount(): Int = withContext(Dispatchers.IO) {
+        catalogDao.speciesCount() + catalogDao.moveCount() +
+            catalogDao.abilityCount() + catalogDao.itemCount() + catalogDao.natureCount()
+    }
+
     suspend fun synchronizeIfNeeded(onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val sync = catalogDao.syncInfo()

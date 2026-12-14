@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
         val catalogDao = database.catalogDao()
         val userRepository = UserDataRepository(database.userDataDao(), catalogDao)
         val catalogRepository = CatalogRoomRepository(catalogDao, PokemonRepository(applicationContext))
+
         setContent {
             EVolveTheme {
                 Surface(

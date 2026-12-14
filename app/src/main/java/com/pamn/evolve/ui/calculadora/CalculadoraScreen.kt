@@ -1,5 +1,6 @@
 package com.pamn.evolve.ui.calculadora
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,9 +56,24 @@ fun CalculadoraScreen(
             .fillMaxSize()
             .background(Color(0xFFF5F5F7))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Cabecera superior homogénea (estilo Mi Caja)
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Calculadora",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF18181B)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
         // 1. Arena de combate superior (tarjeta oscura #111318)
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -148,7 +166,24 @@ fun CalculadoraScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // Botón compacto de intercambio rápido entre Defensor y Atacante
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HorizontalDivider(color = Color(0xFF27272A), thickness = 1.dp)
+                    IconButton(
+                        onClick = { viewModel.intercambiarAtacanteYDefensor() },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF22252C))
+                    ) {
+                        SwapVertIcon(modifier = Modifier.size(20.dp), tint = Color(0xFFFF6B2B))
+                    }
+                }
 
                 // Atacante Abajo (Sprite limpio sin elipses negras)
                 Row(
@@ -769,6 +804,58 @@ fun TipoChip(nombre: String, color: Color) {
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
+        )
+    }
+}
+
+@Composable
+fun SwapVertIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 2.dp.toPx()
+        val x1 = size.width * 0.35f
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.78f),
+            end = Offset(x1, size.height * 0.22f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.22f),
+            end = Offset(x1 - size.width * 0.15f, size.height * 0.42f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.22f),
+            end = Offset(x1 + size.width * 0.15f, size.height * 0.42f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+
+        val x2 = size.width * 0.65f
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.22f),
+            end = Offset(x2, size.height * 0.78f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.78f),
+            end = Offset(x2 - size.width * 0.15f, size.height * 0.58f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.78f),
+            end = Offset(x2 + size.width * 0.15f, size.height * 0.58f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
         )
     }
 }

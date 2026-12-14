@@ -59,7 +59,13 @@ data class CajaUiState(
     val filtroSeleccionado: FiltroBusqueda = FiltroBusqueda.NOMBRE,
     val isAnadirModalOpen: Boolean = false,
     val isPokePasteModalOpen: Boolean = false,
-    val pokePasteResultText: String? = null
+    val pokePasteResultText: String? = null,
+    val isSyncing: Boolean = false,
+    val syncCompleted: Int = 0,
+    val syncTotal: Int = 0,
+    val syncProgress: Float = 0f,
+    val syncErrorMessage: String? = null,
+    val isCatalogReady: Boolean = false
 )
 
 fun parsePokemonTipo(typeStr: String): PokemonTipo {
