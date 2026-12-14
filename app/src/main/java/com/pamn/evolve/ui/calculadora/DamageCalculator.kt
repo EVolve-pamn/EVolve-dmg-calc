@@ -231,7 +231,8 @@ object DamageCalculator {
         ivs: Stats,
         evs: Stats,
         nature: NatureEntry?,
-        item: String? = null
+        item: String? = null,
+        speBoost: Int = 0
     ): CalculatedStats {
         fun calcHp(base: Int, iv: Int, ev: Int): Int {
             if (base == 1) return 1
@@ -260,8 +261,14 @@ object DamageCalculator {
         val baseSpd = baseStats["special-defense"] ?: 80
         val baseSpe = baseStats["speed"] ?: 80
 
+        fun boostMultiplier(stage: Int): Double = when {
+            stage >= 0 -> (2 + stage) / 2.0
+            else -> 2.0 / (2 - stage)
+        }
+
         val speMultiplier = if (normalize(item) == "choice-scarf") 1.5 else 1.0
-        val finalSpe = Math.floor(calcOther("speed", baseSpe, ivs.spe, evs.spe) * speMultiplier).toInt()
+        val speBoostMult = boostMultiplier(speBoost)
+        val finalSpe = Math.floor(calcOther("speed", baseSpe, ivs.spe, evs.spe) * speMultiplier * speBoostMult).toInt()
 
         return CalculatedStats(
             hp = calcHp(baseHP, ivs.hp, evs.hp),
@@ -454,6 +461,21 @@ object DamageCalculator {
             effectiveDef = Math.floor(effectiveDef * 1.5).toInt()
         }
 
+        // Efectos del clima en estadísticas del defensor
+        val normClima = normalize(clima)
+        val defTypesNormalized = defenderTypes.map { mapSpanishTypeToEnglish(it) }
+        val isSandstorm = normClima in listOf("tormenta-arena", "tormenta-de-arena", "sandstorm")
+        val isSnow = normClima in listOf("nieve", "granizo", "snow", "hail")
+
+        // Tormenta de Arena: x1.5 a la Defensa Especial de Pokémon de tipo Roca
+        if (isSandstorm && isTargetingSpD && defTypesNormalized.contains("rock")) {
+            effectiveDef = Math.floor(effectiveDef * 1.5).toInt()
+        }
+        // Nieve / Granizo: x1.5 a la Defensa física de Pokémon de tipo Hielo
+        if (isSnow && !isTargetingSpD && defTypesNormalized.contains("ice")) {
+            effectiveDef = Math.floor(effectiveDef * 1.5).toInt()
+        }
+
         val finalPower = Math.max(1, modifiedPower.toInt())
 
         val baseDamage = Math.floor(
@@ -463,12 +485,15 @@ object DamageCalculator {
         ).toInt() + 2
 
         var weatherMult = 1.0
-        if (clima.equals("Sol", ignoreCase = true)) {
-            if (normMoveType == "fire") weatherMult = 1.5
-            if (normMoveType == "water") weatherMult = 0.5
-        } else if (clima.equals("Lluvia", ignoreCase = true)) {
-            if (normMoveType == "water") weatherMult = 1.5
-            if (normMoveType == "fire") weatherMult = 0.5
+        when (normClima) {
+            "sol", "sun" -> {
+                if (normMoveType == "fire") weatherMult = 1.5
+                if (normMoveType == "water") weatherMult = 0.5
+            }
+            "lluvia", "rain" -> {
+                if (normMoveType == "water") weatherMult = 1.5
+                if (normMoveType == "fire") weatherMult = 0.5
+            }
         }
 
         val critMult = if (esGolpeCritico) 1.5 else 1.0

@@ -47,10 +47,12 @@ data class CalculadoraUiState(
     val boostSpAAtacante: Int = 0,
     val boostDefDefensor: Int = 0,
     val boostSpDDefensor: Int = 0,
+    val boostVelAtacante: Int = 0,
     val esGolpeCritico: Boolean = false,
     val damageResult: DamageResult? = null,
     val isAtacanteSheetOpen: Boolean = false,
-    val isDefensorSheetOpen: Boolean = false
+    val isDefensorSheetOpen: Boolean = false,
+    val isLoading: Boolean = true
 )
 
 class CalculadoraViewModel(
@@ -144,11 +146,15 @@ class CalculadoraViewModel(
             if (boxList.size > 1) boxList[1] else boxList.firstOrNull()
         }
 
+        val isReady = speciesCache.isNotEmpty() && movesCache.isNotEmpty() &&
+            (userPokemonCache.isEmpty() || (newAtacante != null && newDefensor != null))
+
         _uiState.update { current ->
             current.copy(
                 userBoxList = boxList,
                 atacante = newAtacante,
-                defensor = newDefensor
+                defensor = newDefensor,
+                isLoading = !isReady
             )
         }
 
@@ -218,7 +224,7 @@ class CalculadoraViewModel(
         val baseAtacante = speciesAtacante?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
         val baseDefensor = speciesDefensor?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
 
-        val statsAtacante = DamageCalculator.calculateStats(baseAtacante, atacante.nivel, atacante.ivs, atacante.evs, natureAtacante, atacante.item)
+        val statsAtacante = DamageCalculator.calculateStats(baseAtacante, atacante.nivel, atacante.ivs, atacante.evs, natureAtacante, atacante.item, state.boostVelAtacante)
         val statsDefensor = DamageCalculator.calculateStats(baseDefensor, defensor.nivel, defensor.ivs, defensor.evs, natureDefensor, defensor.item)
 
         val atacanteTypes = speciesAtacante?.types ?: atacante.tipos.map { it.nombre }
@@ -261,20 +267,22 @@ class CalculadoraViewModel(
                 index = idx,
                 nombre = movCalc.nombre,
                 tipoNombre = movCalc.tipoNombre,
-                tipoColor = movCalc.tipoColor,
-                categoria = movCalc.categoria,
-                potencia = movCalc.potencia,
-                stab = movCalc.stab,
+                tipoColor = parsePokemonTipo(moveType).color,
+                categoria = moveCategory,
+                potencia = movePower.toString(),
+                stab = if (res.stabMultiplier > 1.0) "STAB ×${res.stabMultiplier}" else "STAB ×1,0",
                 damageResult = res
             )
         }
 
         val activeResult = listCalculada.getOrNull(state.selectedMoveIndex)?.damageResult
+        val isReady = speciesCache.isNotEmpty() && movesCache.isNotEmpty()
 
         _uiState.update { current ->
             current.copy(
                 movimientosCalculados = listCalculada,
-                damageResult = activeResult
+                damageResult = activeResult,
+                isLoading = !isReady
             )
         }
     }
@@ -318,7 +326,8 @@ class CalculadoraViewModel(
                 userBoxList = listOf(sampleAtacante, sampleDefensor),
                 atacante = sampleAtacante,
                 defensor = sampleDefensor,
-                movimientosAtacante = sampleMoves
+                movimientosAtacante = sampleMoves,
+                isLoading = false
             )
         }
         recalculateDamage()
@@ -344,12 +353,15 @@ class CalculadoraViewModel(
             it.copy(
                 atacante = oldDefensor,
                 defensor = oldAtacante,
-                estadoAtacante = it.estadoDefensor,
-                estadoDefensor = it.estadoAtacante,
-                boostAtkAtacante = it.boostDefDefensor,
-                boostSpAAtacante = it.boostSpDDefensor,
-                boostDefDefensor = it.boostAtkAtacante,
-                boostSpDDefensor = it.boostSpAAtacante
+                estadoAtacante = "Normal",
+                estadoDefensor = "Normal",
+                boostAtkAtacante = 0,
+                boostSpAAtacante = 0,
+                boostDefDefensor = 0,
+                boostSpDDefensor = 0,
+                boostVelAtacante = 0,
+                climaSeleccionado = "Ninguno",
+                esGolpeCritico = false
             )
         }
         updateAtacanteMovesAndRecalculate()
@@ -397,13 +409,19 @@ class CalculadoraViewModel(
         recalculateDamage()
     }
 
+    fun setBoostVelocidad(value: Int) {
+        _uiState.update { it.copy(boostVelAtacante = value.coerceIn(-6, 6)) }
+        recalculateDamage()
+    }
+
     fun resetBoosts() {
         _uiState.update {
             it.copy(
                 boostAtkAtacante = 0,
                 boostSpAAtacante = 0,
                 boostDefDefensor = 0,
-                boostSpDDefensor = 0
+                boostSpDDefensor = 0,
+                boostVelAtacante = 0
             )
         }
         recalculateDamage()

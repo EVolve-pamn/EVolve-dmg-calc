@@ -47,6 +47,18 @@ fun MiCajaScreen(
     val reorderController = remember { ReorderDragController() }
     reorderController.onMove = viewModel::reordenarPokemon
 
+    if (uiState.isLoading) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF5F5F7)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color(0xFFFF6B2B))
+        }
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()

@@ -69,7 +69,8 @@ data class EquiposUiState(
     val initialCrearModalTab: Int = 0, // 0: PC, 1: PokePaste
     val isAddPokemonToTeamSheetOpen: Boolean = false,
     val pendingDeleteTeam: TeamEntity? = null,
-    val pendingRemovePokemon: Pair<Int, Int>? = null
+    val pendingRemovePokemon: Pair<Int, Int>? = null,
+    val isLoading: Boolean = true
 )
 
 class EquiposViewModel(
@@ -87,6 +88,7 @@ class EquiposViewModel(
     private var naturesCache: List<NatureEntry> = emptyList()
     private var userPokemonCache: List<PokemonEntity> = emptyList()
     private var moveIdsCache: Map<Int, List<Int>> = emptyMap()
+    private var teamPokemonOrder: List<com.pamn.evolve.data.local.user.entity.TeamPokemonCrossRef> = emptyList()
 
     init {
         if (userRepository != null && catalogRepository != null) {
@@ -114,21 +116,16 @@ class EquiposViewModel(
             combine(
                 userRepo.observeTeams(),
                 userRepo.observePokemon(),
-                catalogFlow,
-                userRepo.observeTeamPokemonOrder()
-            ) { teamsWithPoke, userPokemonEntities, catalogData, teamPokemonOrder ->
-                val speciesList = catalogData.species
-                val abilitiesList = catalogData.abilities
-                val movesList = catalogData.moves
-                val itemsList = catalogData.items
-                val naturesList = catalogData.natures
-
-                speciesCache = speciesList
-                abilitiesCache = abilitiesList
-                movesCache = movesList
-                itemsCache = itemsList
-                naturesCache = naturesList
+                userRepo.observeTeamPokemonOrder(),
+                catalogFlow
+            ) { teamsWithPoke, userPokemonEntities, orderEntries, catalogData ->
+                speciesCache = catalogData.species
+                abilitiesCache = catalogData.abilities
+                movesCache = catalogData.moves
+                itemsCache = catalogData.items
+                naturesCache = catalogData.natures
                 userPokemonCache = userPokemonEntities
+                teamPokemonOrder = orderEntries
 
                 val moveIdsMap = mutableMapOf<Int, List<Int>>()
                 for (entity in userPokemonEntities) {
@@ -142,27 +139,27 @@ class EquiposViewModel(
                 val boxList = userPokemonEntities.map { entity ->
                     val moveIds = moveIdsMap[entity.id] ?: emptyList()
                     entity.toPokemonCajaUiItem(
-                        speciesList = speciesList,
-                        abilitiesList = abilitiesList,
-                        naturesList = naturesList,
-                        itemsList = itemsList,
-                        movesList = movesList,
+                        speciesList = catalogData.species,
+                        abilitiesList = catalogData.abilities,
+                        naturesList = catalogData.natures,
+                        itemsList = catalogData.items,
+                        movesList = catalogData.moves,
                         moveIds = moveIds
                     )
                 }
 
-                val slotByTeamAndPokemon = teamPokemonOrder.associate { (it.teamId to it.pokemonId) to it.slot }
+                val slotByTeamAndPokemon = orderEntries.associate { (it.teamId to it.pokemonId) to it.slot }
                 val equipoUiList = teamsWithPoke.mapIndexed { index, twp ->
                     val teamPokeUiList = twp.pokemon
                         .sortedBy { entity -> slotByTeamAndPokemon[twp.team.id to entity.id] ?: Int.MAX_VALUE }
                         .map { entity ->
                         val moveIds = moveIdsMap[entity.id] ?: emptyList()
                         entity.toPokemonCajaUiItem(
-                            speciesList = speciesList,
-                            abilitiesList = abilitiesList,
-                            naturesList = naturesList,
-                            itemsList = itemsList,
-                            movesList = movesList,
+                            speciesList = catalogData.species,
+                            abilitiesList = catalogData.abilities,
+                            naturesList = catalogData.natures,
+                            itemsList = catalogData.items,
+                            movesList = catalogData.moves,
                             moveIds = moveIds
                         )
                     }
@@ -192,12 +189,73 @@ class EquiposViewModel(
                     initialCrearModalTab = _uiState.value.initialCrearModalTab,
                     isAddPokemonToTeamSheetOpen = _uiState.value.isAddPokemonToTeamSheetOpen,
                     pendingDeleteTeam = _uiState.value.pendingDeleteTeam,
-                    pendingRemovePokemon = _uiState.value.pendingRemovePokemon
+                    pendingRemovePokemon = _uiState.value.pendingRemovePokemon,
+                    isLoading = false
                 )
             }.collect { newState ->
                 _uiState.value = newState
             }
         }
+    }
+
+    private fun calculateOffensiveCoverage(teamMembers: List<PokemonCajaUiItem>): CoberturaOfensivaEquipo {
+        val coverageMap = mutableMapOf<String, MutableSet<Int>>()
+        offensiveCoverageTypes.forEach { coverageMap[it] = mutableSetOf() }
+
+        val pokemonCoverages = mutableListOf<CoberturaPokemonUi>()
+        var totalMoves = 0
+
+        for (poke in teamMembers) {
+            val offensiveMoves = mutableListOf<String>()
+            val coveredTypesForPoke = mutableSetOf<String>()
+
+            for (mov in poke.movimientos) {
+                val moveEntry = movesCache.find { it.name.equals(mov.nombre, ignoreCase = true) }
+                val moveType = moveEntry?.type ?: mov.nombre
+                val power = moveEntry?.power ?: 0
+                val category = moveEntry?.damageCategory ?: "physical"
+
+                if (category.equals("status", ignoreCase = true) || power == 0) continue
+
+                totalMoves++
+                offensiveMoves.add(mov.nombre)
+
+                val normType = DamageCalculator.mapSpanishTypeToEnglish(moveType)
+                if (normType in coverageMap) {
+                    coverageMap[normType]?.add(poke.id)
+                    coveredTypesForPoke.add(normType)
+                }
+            }
+
+            pokemonCoverages.add(
+                CoberturaPokemonUi(
+                    pokemonId = poke.id,
+                    nombre = if (poke.apodo.isNotBlank()) poke.apodo else poke.nombre,
+                    movimientosOfensivos = offensiveMoves,
+                    tiposCubiertos = coveredTypesForPoke.toList()
+                )
+            )
+        }
+
+        val tipoUiList = offensiveCoverageTypes.map { tipo ->
+            val setOfPokeIds = coverageMap[tipo] ?: emptySet()
+            val moveCount = pokemonCoverages.sumOf { p -> p.movimientosOfensivos.count { movName ->
+                val mEntry = movesCache.find { it.name.equals(movName, ignoreCase = true) }
+                val mType = DamageCalculator.mapSpanishTypeToEnglish(mEntry?.type ?: "")
+                mType == tipo
+            }}
+            CoberturaTipoUi(
+                tipo = tipo.replaceFirstChar { it.uppercase() },
+                pokemonCount = setOfPokeIds.size,
+                moveCount = moveCount
+            )
+        }
+
+        return CoberturaOfensivaEquipo(
+            tipos = tipoUiList,
+            pokemon = pokemonCoverages,
+            offensiveMoveCount = totalMoves
+        )
     }
 
     private fun initSampleData() {
@@ -212,43 +270,7 @@ class EquiposViewModel(
                 pokemonList = emptyList()
             )
         )
-        _uiState.update { it.copy(equiposList = sampleEquipos) }
-    }
-
-    private fun calculateOffensiveCoverage(team: List<PokemonCajaUiItem>): CoberturaOfensivaEquipo {
-        val perPokemon = team.map { pokemon ->
-            val attacks = pokemon.movimientos.filter { move ->
-                move.categoria.equals("physical", ignoreCase = true) ||
-                    move.categoria.equals("special", ignoreCase = true)
-            }
-            val covered = attacks.flatMap { move ->
-                offensiveCoverageTypes.filter { defenderType ->
-                    DamageCalculator.getTotalTypeEffectiveness(
-                        move.tipo.lowercase().trim(), listOf(defenderType)
-                    ) >= 2.0
-                }
-            }.toSet()
-            CoberturaPokemonUi(
-                pokemonId = pokemon.id,
-                nombre = pokemon.apodo.ifBlank { pokemon.nombre },
-                movimientosOfensivos = attacks.map { it.nombre },
-                tiposCubiertos = offensiveCoverageTypes.filter { it in covered }
-            )
-        }
-        val allAttacks = team.flatMap { pokemon -> pokemon.movimientos.filter { move ->
-            move.categoria.equals("physical", ignoreCase = true) ||
-                move.categoria.equals("special", ignoreCase = true)
-        } }
-        val rows = offensiveCoverageTypes.mapNotNull { defenderType ->
-            val moveCount = allAttacks.count { move ->
-                DamageCalculator.getTotalTypeEffectiveness(
-                    move.tipo.lowercase().trim(), listOf(defenderType)
-                ) >= 2.0
-            }
-            val pokemonCount = perPokemon.count { defenderType in it.tiposCubiertos }
-            if (moveCount == 0) null else CoberturaTipoUi(defenderType, pokemonCount, moveCount)
-        }
-        return CoberturaOfensivaEquipo(rows, perPokemon, allAttacks.size)
+        _uiState.update { it.copy(equiposList = sampleEquipos, isLoading = false) }
     }
 
     fun setSelectedIndex(index: Int) {
@@ -281,6 +303,29 @@ class EquiposViewModel(
                     userRepo.addPokemonToTeam(teamId, pokeId)
                 }
                 _uiState.update { it.copy(isCrearModalOpen = false) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun reordenarPokemonEnEquipo(teamId: Int, sourcePokemonId: Int, targetPokemonId: Int) {
+        val userRepo = userRepository ?: return
+        val currentTeam = _uiState.value.equiposList.find { it.teamEntity.id == teamId } ?: return
+        val currentIds = currentTeam.pokemonList.map { it.id }
+        val sourceIndex = currentIds.indexOf(sourcePokemonId)
+        val targetIndex = currentIds.indexOf(targetPokemonId)
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return
+
+        val reordered = currentIds.toMutableList().apply {
+            removeAt(sourceIndex)
+            val insertionIndex = if (sourceIndex < targetIndex) targetIndex - 1 else targetIndex
+            add(insertionIndex, sourcePokemonId)
+        }
+
+        viewModelScope.launch {
+            try {
+                userRepo.reorderTeamPokemon(teamId, reordered)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -338,31 +383,6 @@ class EquiposViewModel(
                 _uiState.update { it.copy(isAddPokemonToTeamSheetOpen = false) }
             } catch (e: Exception) {
                 e.printStackTrace()
-            }
-        }
-    }
-
-    fun reordenarPokemonEnEquipo(teamId: Int, sourceId: Int, targetId: Int) {
-        val userRepo = userRepository ?: return
-        val currentIds = _uiState.value.equiposList
-            .firstOrNull { it.teamEntity.id == teamId }
-            ?.pokemonList
-            ?.map { it.id }
-            ?: return
-        val sourceIndex = currentIds.indexOf(sourceId)
-        val targetIndex = currentIds.indexOf(targetId)
-        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return
-
-        val reordered = currentIds.toMutableList().apply {
-            removeAt(sourceIndex)
-            val insertionIndex = if (sourceIndex < targetIndex) targetIndex - 1 else targetIndex
-            add(insertionIndex, sourceId)
-        }
-        viewModelScope.launch {
-            try {
-                userRepo.reorderTeamPokemon(teamId, reordered)
-            } catch (exception: Exception) {
-                exception.printStackTrace()
             }
         }
     }

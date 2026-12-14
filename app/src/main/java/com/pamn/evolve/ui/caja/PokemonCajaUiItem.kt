@@ -65,7 +65,8 @@ data class CajaUiState(
     val syncTotal: Int = 0,
     val syncProgress: Float = 0f,
     val syncErrorMessage: String? = null,
-    val isCatalogReady: Boolean = false
+    val isCatalogReady: Boolean = false,
+    val isLoading: Boolean = true
 )
 
 fun parsePokemonTipo(typeStr: String): PokemonTipo {

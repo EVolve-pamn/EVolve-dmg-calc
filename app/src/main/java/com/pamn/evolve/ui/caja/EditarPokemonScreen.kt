@@ -171,6 +171,18 @@ fun EditarPokemonScreen(
         nature = selectedNatureObj
     )
 
+    if (species == null || catalogMoves.isEmpty()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF5F5F7)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color(0xFFFF6B2B))
+        }
+        return
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color(0xFFF5F5F7),

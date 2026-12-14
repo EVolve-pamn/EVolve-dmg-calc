@@ -38,6 +38,7 @@ class CajaViewModel(
     private var userPokemonCache: List<PokemonEntity> = emptyList()
     private var moveIdsCache: Map<Int, List<Int>> = emptyMap()
     private var boxPokemonOrder: List<Int> = emptyList()
+    private var hasObservedUserPokemon = false
 
     init {
         if (userRepository != null && catalogRepository != null) {
@@ -91,6 +92,7 @@ class CajaViewModel(
                 val orderById = boxPokemonOrder.withIndex().associate { it.value to it.index }
                 entities.sortedBy { orderById[it.id] ?: Int.MAX_VALUE }
             }.collect { entities ->
+                hasObservedUserPokemon = true
                 userPokemonCache = entities
                 val newMoveIdsMap = mutableMapOf<Int, List<Int>>()
                 for (entity in entities) {
@@ -168,6 +170,9 @@ class CajaViewModel(
             )
         }
 
+        val isCatalogLoaded = speciesCache.isNotEmpty() && movesCache.isNotEmpty()
+        val isReady = isCatalogLoaded && hasObservedUserPokemon
+
         _uiState.update { current ->
             val updatedSelected = if (current.pokemonSeleccionado != null) {
                 mappedBoxList.find { it.id == current.pokemonSeleccionado.id } ?: mappedBoxList.firstOrNull()
@@ -177,7 +182,8 @@ class CajaViewModel(
             current.copy(
                 pokemonList = mappedBoxList,
                 pokemonSeleccionado = updatedSelected,
-                contador = mappedBoxList.size
+                contador = mappedBoxList.size,
+                isLoading = !isReady
             )
         }
     }

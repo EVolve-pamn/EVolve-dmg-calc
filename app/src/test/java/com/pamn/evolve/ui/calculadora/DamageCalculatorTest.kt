@@ -259,4 +259,78 @@ class DamageCalculatorTest {
 
         assertTrue("Multiscale should halve damage taken", multiscaleDamage.maxDamage < normalDamage.maxDamage * 0.6)
     }
+
+    @Test
+    fun testWeatherSunAndRainMultipliers() {
+        val fireNeutral = DamageCalculator.calculateDamage(
+            attackerLevel = 50,
+            attackerStats = defaultAttackerStats,
+            attackerTypes = listOf("Normal"),
+            defenderStats = defaultDefenderStats,
+            defenderTypes = listOf("Normal"),
+            moveType = "Fire",
+            moveCategory = "special",
+            movePower = 90,
+            clima = "Ninguno"
+        )
+
+        val fireInSun = DamageCalculator.calculateDamage(
+            attackerLevel = 50,
+            attackerStats = defaultAttackerStats,
+            attackerTypes = listOf("Normal"),
+            defenderStats = defaultDefenderStats,
+            defenderTypes = listOf("Normal"),
+            moveType = "Fire",
+            moveCategory = "special",
+            movePower = 90,
+            clima = "Sol"
+        )
+
+        val fireInRain = DamageCalculator.calculateDamage(
+            attackerLevel = 50,
+            attackerStats = defaultAttackerStats,
+            attackerTypes = listOf("Normal"),
+            defenderStats = defaultDefenderStats,
+            defenderTypes = listOf("Normal"),
+            moveType = "Fire",
+            moveCategory = "special",
+            movePower = 90,
+            clima = "Lluvia"
+        )
+
+        assertTrue("Fire in Sun should deal ~1.5x damage", fireInSun.minDamage > fireNeutral.minDamage * 1.4)
+        assertTrue("Fire in Rain should deal ~0.5x damage", fireInRain.maxDamage < fireNeutral.maxDamage * 0.6)
+    }
+
+    @Test
+    fun testSandstormBoostsSpecialDefenseForRockType() {
+        val normalWeatherSpecialDamage = DamageCalculator.calculateDamage(
+            attackerLevel = 50,
+            attackerStats = defaultAttackerStats,
+            attackerTypes = listOf("Normal"),
+            defenderStats = defaultDefenderStats,
+            defenderTypes = listOf("Rock"),
+            moveType = "Normal",
+            moveCategory = "special",
+            movePower = 80,
+            clima = "Ninguno"
+        )
+
+        val sandstormSpecialDamage = DamageCalculator.calculateDamage(
+            attackerLevel = 50,
+            attackerStats = defaultAttackerStats,
+            attackerTypes = listOf("Normal"),
+            defenderStats = defaultDefenderStats,
+            defenderTypes = listOf("Rock"),
+            moveType = "Normal",
+            moveCategory = "special",
+            movePower = 80,
+            clima = "Tormenta Arena"
+        )
+
+        assertTrue(
+            "Rock-type should take reduced special damage in Sandstorm due to 1.5x SpD",
+            sandstormSpecialDamage.maxDamage < normalWeatherSpecialDamage.maxDamage
+        )
+    }
 }

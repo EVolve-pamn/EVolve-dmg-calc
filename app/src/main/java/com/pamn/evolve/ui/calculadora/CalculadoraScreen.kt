@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,8 @@ import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.theme.EVolveTheme
+
+data class ClimaInfo(val nombre: String, val color: Color)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,7 +48,27 @@ fun CalculadoraScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    val climas = listOf("Ninguno", "Sol", "Lluvia", "Tormenta Arena", "Nieve")
+    if (uiState.isLoading) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF5F5F7)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color(0xFFFF6B2B))
+        }
+        return
+    }
+
+    val climaList = remember {
+        listOf(
+            ClimaInfo("Ninguno", Color(0xFF71717A)),
+            ClimaInfo("Sol", Color(0xFFEE8130)),
+            ClimaInfo("Lluvia", Color(0xFF6390F0)),
+            ClimaInfo("Tormenta Arena", Color(0xFFE2BF65)),
+            ClimaInfo("Nieve", Color(0xFF96D9D6))
+        )
+    }
     val estados = listOf("Normal", "Quemado", "Paralizado", "Envenenado")
 
     val atacante = uiState.atacante
@@ -431,42 +455,54 @@ fun CalculadoraScreen(
                     }
 
                     StatStepperRow(
-                        label = "Ataque (Atk - Atacante)",
+                        label = "Ataque",
                         value = uiState.boostAtkAtacante,
                         onValueChange = { viewModel.setBoostAtkAtacante(it) }
                     )
                     StatStepperRow(
-                        label = "Atq. Especial (SpA - Atacante)",
-                        value = uiState.boostSpAAtacante,
-                        onValueChange = { viewModel.setBoostSpAAtacante(it) }
-                    )
-                    StatStepperRow(
-                        label = "Defensa (Def - Defensor)",
+                        label = "Defensa",
                         value = uiState.boostDefDefensor,
                         onValueChange = { viewModel.setBoostDefDefensor(it) }
                     )
                     StatStepperRow(
-                        label = "Def. Especial (SpD - Defensor)",
+                        label = "At. Esp.",
+                        value = uiState.boostSpAAtacante,
+                        onValueChange = { viewModel.setBoostSpAAtacante(it) }
+                    )
+                    StatStepperRow(
+                        label = "Def. Esp.",
                         value = uiState.boostSpDDefensor,
                         onValueChange = { viewModel.setBoostSpDDefensor(it) }
+                    )
+                    StatStepperRow(
+                        label = "Velocidad",
+                        value = uiState.boostVelAtacante,
+                        onValueChange = { viewModel.setBoostVelocidad(it) }
                     )
                 }
 
                 HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
 
-                // 4.2 DEBAJO: Clima
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 4.2 DEBAJO: Clima con selector por iconos
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = "Clima", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        climas.forEach { clima ->
-                            val isSel = uiState.climaSeleccionado == clima
+                        climaList.forEach { climaItem ->
+                            val isSel = uiState.climaSeleccionado.equals(climaItem.nombre, ignoreCase = true)
                             FilterChip(
                                 selected = isSel,
-                                onClick = { viewModel.setClima(clima) },
-                                label = { Text(clima, fontSize = 11.sp) },
+                                onClick = { viewModel.setClima(climaItem.nombre) },
+                                leadingIcon = {
+                                    WeatherIcon(
+                                        clima = climaItem.nombre,
+                                        tint = if (isSel) climaItem.color else Color(0xFF71717A),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(climaItem.nombre, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium) },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = Color(0xFFF0F0F2),
@@ -596,30 +632,30 @@ fun StatStepperRow(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             IconButton(
                 onClick = { onValueChange(value - 1) },
                 enabled = value > -6,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(if (value > -6) Color(0xFFF0F0F2) else Color(0xFFE4E4E7))
             ) {
-                Text("-", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (value > -6) Color(0xFF18181B) else Color(0xFFA1A1AA))
+                Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (value > -6) Color(0xFF18181B) else Color(0xFFA1A1AA))
             }
 
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(32.dp)
+                    .width(48.dp)
+                    .height(34.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (value != 0) Color(0xFFFF6B2B) else Color(0xFFF0F0F2)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (value > 0) "+$value" else "$value",
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (value != 0) Color.White else Color(0xFF18181B)
                 )
@@ -629,11 +665,11 @@ fun StatStepperRow(
                 onClick = { onValueChange(value + 1) },
                 enabled = value < 6,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(if (value < 6) Color(0xFFF0F0F2) else Color(0xFFE4E4E7))
             ) {
-                Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (value < 6) Color(0xFF18181B) else Color(0xFFA1A1AA))
+                Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (value < 6) Color(0xFF18181B) else Color(0xFFA1A1AA))
             }
         }
     }
@@ -837,6 +873,128 @@ fun SwapVertIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified)
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round
         )
+    }
+}
+
+@Composable
+fun WeatherIcon(clima: String, tint: Color, modifier: Modifier = Modifier) {
+    when (clima.lowercase()) {
+        "sol" -> SunWeatherIcon(modifier = modifier, tint = tint)
+        "lluvia" -> RainWeatherIcon(modifier = modifier, tint = tint)
+        "tormenta arena", "tormenta de arena" -> SandstormWeatherIcon(modifier = modifier, tint = tint)
+        "nieve" -> SnowWeatherIcon(modifier = modifier, tint = tint)
+        else -> NoneWeatherIcon(modifier = modifier, tint = tint)
+    }
+}
+
+@Composable
+fun NoneWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.8.dp.toPx()
+        drawCircle(color = tint, style = Stroke(width = strokeWidth))
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.25f, size.height * 0.75f),
+            end = Offset(size.width * 0.75f, size.height * 0.25f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun SunWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.width * 0.23f
+        drawCircle(color = tint, radius = r, center = Offset(cx, cy))
+        val strokeWidth = 1.8.dp.toPx()
+        val rayInner = r + 2.dp.toPx()
+        val rayOuter = size.width * 0.46f
+        for (i in 0 until 8) {
+            val angle = Math.toRadians((i * 45).toDouble())
+            val cosA = Math.cos(angle).toFloat()
+            val sinA = Math.sin(angle).toFloat()
+            drawLine(
+                color = tint,
+                start = Offset(cx + rayInner * cosA, cy + rayInner * sinA),
+                end = Offset(cx + rayOuter * cosA, cy + rayOuter * sinA),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+fun RainWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val path = Path().apply {
+            moveTo(size.width * 0.5f, size.height * 0.12f)
+            cubicTo(
+                size.width * 0.2f, size.height * 0.5f,
+                size.width * 0.2f, size.height * 0.88f,
+                size.width * 0.5f, size.height * 0.88f
+            )
+            cubicTo(
+                size.width * 0.8f, size.height * 0.88f,
+                size.width * 0.8f, size.height * 0.5f,
+                size.width * 0.5f, size.height * 0.12f
+            )
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+@Composable
+fun SandstormWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.8.dp.toPx()
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.15f, size.height * 0.28f),
+            end = Offset(size.width * 0.85f, size.height * 0.28f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.25f, size.height * 0.5f),
+            end = Offset(size.width * 0.75f, size.height * 0.5f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.15f, size.height * 0.72f),
+            end = Offset(size.width * 0.85f, size.height * 0.72f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun SnowWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val strokeWidth = 1.8.dp.toPx()
+        val len = size.width * 0.4f
+        for (i in 0 until 6) {
+            val angle = Math.toRadians((i * 60).toDouble())
+            val cosA = Math.cos(angle).toFloat()
+            val sinA = Math.sin(angle).toFloat()
+            drawLine(
+                color = tint,
+                start = Offset(cx, cy),
+                end = Offset(cx + len * cosA, cy + len * sinA),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 

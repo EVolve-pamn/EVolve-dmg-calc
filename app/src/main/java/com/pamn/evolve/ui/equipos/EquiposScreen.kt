@@ -1,6 +1,7 @@
 package com.pamn.evolve.ui.equipos
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,8 +69,8 @@ val allTypesList = listOf(
     AttackerTypeInfo("Fantasma", "ghost", Color(0xFF735797)),
     AttackerTypeInfo("Dragón", "dragon", Color(0xFF6F35FC)),
     AttackerTypeInfo("Siniestro", "dark", Color(0xFF705746)),
-    AttackerTypeInfo("Acero", "steel", Color(0xFFB7B7CE)),
-    AttackerTypeInfo("Hada", "fairy", Color(0xFFD685AD))
+    AttackerTypeInfo("Acero", "steel", Color(0xB7B7CE)),
+    AttackerTypeInfo("Hada", "fairy", Color(0xD685AD))
 )
 
 fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
@@ -100,21 +101,36 @@ fun EquiposScreen(
     modifier: Modifier = Modifier,
     userRepository: UserDataRepository? = null,
     catalogRepository: CatalogRoomRepository? = null,
-    onEditarPokemonClick: (PokemonCajaUiItem) -> Unit = {},
-    onCargarEquipoClick: (EquipoConPokemonUi) -> Unit = {},
     viewModel: EquiposViewModel = if (userRepository != null && catalogRepository != null) {
         viewModel(factory = EquiposViewModel.provideFactory(userRepository, catalogRepository))
     } else {
         viewModel()
-    }
+    },
+    onEditarPokemonClick: (PokemonCajaUiItem) -> Unit = {},
+    onCargarEquipoClick: (EquipoConPokemonUi) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
+    if (uiState.isLoading) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF5F5F7)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color(0xFFFF6B2B))
+        }
+        return
+    }
+
     val selectedTeam = uiState.selectedTeamDetail
 
     if (selectedTeam != null) {
+        BackHandler(enabled = true) {
+            viewModel.selectTeamDetail(null)
+        }
         EquipoDetalleView(
             team = selectedTeam,
             offensiveCoverage = selectedTeam.coberturaOfensiva,
@@ -202,10 +218,11 @@ fun EquiposScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes equipos creados. Pulsa '+ Crear' para crear tu primer equipo.",
+                            text = "No tienes equipos creados. Pulsa '+ Crear nuevo equipo' para crear tu primer equipo.",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A),
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -313,7 +330,7 @@ fun EquiposScreen(
 @Composable
 fun EquipoDetalleView(
     team: EquipoConPokemonUi,
-    offensiveCoverage: CoberturaOfensivaEquipo = team.coberturaOfensiva,
+    offensiveCoverage: CoberturaOfensivaEquipo,
     userBoxList: List<PokemonCajaUiItem>,
     onBack: () -> Unit,
     onEditarPokemonClick: (PokemonCajaUiItem) -> Unit,
@@ -333,13 +350,12 @@ fun EquipoDetalleView(
 
     val tabs = listOf("Equipo", "Debilidades", "Cobertura")
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF5F5F7))
-                .padding(16.dp)
-        ) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F5F7))
+            .padding(16.dp)
+    ) {
         // Cabecera superior: Botón volver + Nombre del equipo + Botón Exportar PokePaste
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -377,7 +393,6 @@ fun EquipoDetalleView(
                 }
             }
 
-            // Botón visible de Exportar PokePaste del equipo
             IconButton(
                 onClick = {
                     val text = PokePasteExporter.exportTeam(team.pokemonList)
@@ -395,7 +410,7 @@ fun EquipoDetalleView(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Fila de pestañas ("Equipo", "Debilidades", "Cobertura")
+        // Pestañas
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp)
@@ -432,7 +447,6 @@ fun EquipoDetalleView(
 
         when (selectedTabIndex) {
             0 -> {
-                // Pestaña "Equipo"
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -467,12 +481,9 @@ fun EquipoDetalleView(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(
-                        count = totalGridItems,
-                        key = { idx ->
-                            if (idx < teamMembers.size) "pokemon-${teamMembers[idx].id}" else "add-pokemon-slot"
-                        }
-                    ) { idx ->
+                    items(totalGridItems, key = { idx ->
+                        if (idx < teamMembers.size) teamMembers[idx].id else -999
+                    }) { idx ->
                         if (idx < teamMembers.size) {
                             val poke = teamMembers[idx]
                             val slotFormatted = String.format(java.util.Locale.US, "%02d", idx + 1)
@@ -585,7 +596,6 @@ fun EquipoDetalleView(
                                         maxLines = 1
                                     )
 
-                                    // 4 Movimientos reales en barras oscuras
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         poke.movimientos.take(4).forEach { mov ->
                                             Box(
@@ -631,7 +641,6 @@ fun EquipoDetalleView(
                                 }
                             }
                         } else {
-                            // Tarjeta "+ Añadir del PC"
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -660,14 +669,18 @@ fun EquipoDetalleView(
                 }
             }
             1 -> {
-                // Pestaña "Debilidades"
                 DebilidadesTabContent(team = team)
             }
             2 -> {
-                CoberturaOfensivaTabContent(coverage = offensiveCoverage)
+                CoberturaTabContent(offensiveCoverage = offensiveCoverage)
             }
         }
     }
+
+    DraggedPokemonOverlay(
+        controller = reorderController,
+        pokemon = team.pokemonList.firstOrNull { it.id == reorderController.draggedId }
+    )
 
     if (isAddSheetOpen) {
         val existingIds = team.pokemonList.map { it.id }.toSet()
@@ -768,77 +781,6 @@ fun EquipoDetalleView(
             }
         }
     }
-    DraggedPokemonOverlay(
-        controller = reorderController,
-        pokemon = team.pokemonList.firstOrNull { it.id == reorderController.draggedId }
-    )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.CoberturaOfensivaTabContent(coverage: CoberturaOfensivaEquipo) {
-    Column(
-        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
-        ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Cobertura ofensiva del equipo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    text = if (coverage.offensiveMoveCount == 0) "Sin movimientos físicos o especiales." else
-                        "${coverage.tipos.size} tipos cubiertos · ${coverage.offensiveMoveCount} movimientos ofensivos",
-                    fontSize = 13.sp, color = Color(0xFFA1A1AA)
-                )
-                if (coverage.tipos.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        coverage.tipos.forEach { row ->
-                            val label = allTypesList.firstOrNull { it.nombreEn == row.tipo }?.nombreEs ?: row.tipo
-                            val color = allTypesList.firstOrNull { it.nombreEn == row.tipo }?.color ?: Color.Gray
-                            Surface(color = color, shape = RoundedCornerShape(8.dp)) {
-                                Text("$label · ${row.pokemonCount}P/${row.moveCount}M", modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Text("Cobertura por Pokémon", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
-        if (coverage.pokemon.isEmpty()) {
-            Text("Añade Pokémon al equipo para ver su cobertura ofensiva.", fontSize = 14.sp, color = Color(0xFF71717A))
-        } else {
-            coverage.pokemon.forEach { pokemon ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(pokemon.nombre, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
-                        Text("${pokemon.movimientosOfensivos.size} movimientos físicos/especiales", fontSize = 12.sp, color = Color(0xFF71717A))
-                        Text(
-                            text = pokemon.movimientosOfensivos.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-                                ?: "Sin movimientos ofensivos",
-                            fontSize = 12.sp, color = Color(0xFF52525B)
-                        )
-                        if (pokemon.tiposCubiertos.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                pokemon.tiposCubiertos.forEach { type ->
-                                    val info = allTypesList.firstOrNull { it.nombreEn == type }
-                                    Surface(color = info?.color ?: Color.Gray, shape = RoundedCornerShape(7.dp)) {
-                                        Text(info?.nombreEs ?: type, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        } else {
-                            Text("No tiene cobertura superefectiva con sus movimientos ofensivos.", fontSize = 12.sp, color = Color(0xFF71717A))
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -861,7 +803,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
         return
     }
 
-    // Matriz de 18 tipos
     val matrix = allTypesList.map { atkType ->
         val multipliers = teamMembers.map { poke ->
             val memberTypesEn = poke.tipos.map { mapSpanishTypeToEnglish(it.nombre) }
@@ -895,7 +836,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Tarjeta negra superior (#111318)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -921,7 +861,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
             }
         }
 
-        // Leyenda
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -971,7 +910,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
             }
         }
 
-        // Tabla matriz (Tarjeta blanca redondeada 20.dp)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -983,7 +921,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                     .fillMaxWidth()
                     .padding(12.dp)
             ) {
-                // Cabecera de la tabla
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1035,7 +972,6 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
 
                 HorizontalDivider(color = Color(0xFFE4E4E7))
 
-                // 18 filas
                 matrix.forEachIndexed { rowIndex, (atkType, mults, weakCount) ->
                     val isAlt = rowIndex % 2 == 1
                     Row(
@@ -1117,6 +1053,115 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
 }
 
 @Composable
+fun CoberturaTabContent(offensiveCoverage: CoberturaOfensivaEquipo) {
+    val tipos = offensiveCoverage.tipos
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "Cobertura Ofensiva",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${offensiveCoverage.offensiveMoveCount} movimientos ofensivos analizados en total.",
+                    fontSize = 13.sp,
+                    color = Color(0xFFA1A1AA)
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Tipos amenazados por tu equipo",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF18181B)
+                )
+
+                tipos.forEach { tipoInfo ->
+                    val typeInfoObj = allTypesList.find { it.nombreEs.equals(tipoInfo.tipo, ignoreCase = true) }
+                    val typeColor = typeInfoObj?.color ?: Color.Gray
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(typeColor)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tipoInfo.tipo,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                            Text(
+                                text = "${tipoInfo.pokemonCount} Pokémon · ${tipoInfo.moveCount} ataques",
+                                fontSize = 13.sp,
+                                color = Color(0xFF71717A)
+                            )
+                        }
+
+                        val isCovered = tipoInfo.pokemonCount > 0
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (isCovered) Color(0xFF22C55E) else Color(0xFFE4E4E7))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (isCovered) "Cubierto" else "Sin cubrir",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCovered) Color.White else Color(0xFF71717A)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun EquipoCardRealItem(
     equipo: EquipoConPokemonUi,
     isSelected: Boolean,
@@ -1162,36 +1207,35 @@ fun EquipoCardRealItem(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = equipo.indexFormatted,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFA1A1AA),
-                        modifier = Modifier.padding(end = 4.dp)
+                        color = Color(0xFFA1A1AA)
                     )
 
-                    // Export PokePaste button directly on card
+                    // Export PokePaste button directly on card with generous spacing (12.dp)
                     IconButton(
                         onClick = onExportTeam,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(Color(0xFFF0F0F2))
                     ) {
-                        CopyIcon(modifier = Modifier.size(14.dp), tint = Color(0xFF18181B))
+                        CopyIcon(modifier = Modifier.size(16.dp), tint = Color(0xFF18181B))
                     }
 
                     // Delete team button
                     IconButton(
                         onClick = onDeleteTeam,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(Color(0xFFF0F0F2))
                     ) {
-                        CloseXMarkIcon(modifier = Modifier.size(14.dp), tint = Color(0xFFE53935))
+                        CloseXMarkIcon(modifier = Modifier.size(16.dp), tint = Color(0xFFE53935))
                     }
                 }
             }
