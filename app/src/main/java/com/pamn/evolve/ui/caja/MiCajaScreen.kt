@@ -129,8 +129,9 @@ fun MiCajaScreen(
                                     .background(Color(0xFF27272A)),
                                 contentAlignment = Alignment.Center
                             ) {
+                                val spriteToShow = selected.battleFrontSpriteUrl.ifBlank { null } ?: selected.spriteUrl
                                 AsyncImage(
-                                    model = selected.spriteUrl,
+                                    model = spriteToShow,
                                     contentDescription = selected.nombre,
                                     modifier = Modifier.size(80.dp)
                                 )

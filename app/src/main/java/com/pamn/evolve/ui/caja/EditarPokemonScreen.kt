@@ -651,9 +651,13 @@ fun EditarPokemonScreen(
                                         isItemDropdownExpanded = false
                                     }
                                 )
-                                catalogItems.forEach { itemEntry ->
+                                val validItemSlugs = setOf("choice-band", "choice-specs", "choice-scarf", "life-orb", "expert-belt", "assault-vest")
+                                val filteredItems = catalogItems.filter { itemEntry ->
+                                    DamageCalculator.normalize(itemEntry.name) in validItemSlugs
+                                }
+                                filteredItems.forEach { itemEntry ->
                                     DropdownMenuItem(
-                                        text = { Text(itemEntry.name) },
+                                        text = { Text(PokePasteExporter.formatTitle(itemEntry.name)) },
                                         onClick = {
                                             selectedItemName = itemEntry.name
                                             isItemDropdownExpanded = false

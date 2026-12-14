@@ -416,7 +416,12 @@ fun CalculadoraScreen(
             }
         }
 
-        // 4. Sección inferior: Condiciones y Modificadores de combate
+        // 4. Sección inferior: Condiciones y Modificadores de combate en orden estricto solicitado:
+        // 1. Golpe crítico
+        // 2. Clima (dos filas)
+        // 3. Estado del atacante
+        // 4. Boosts / Modificadores
+        // 5. Estado del defensor
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -436,7 +441,140 @@ fun CalculadoraScreen(
                     color = Color(0xFF18181B)
                 )
 
-                // 4.1 PRIMER LUGAR: Modificaciones de características (Boosts completos de -6 a +6)
+                // 1. Golpe Crítico Switch
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "Golpe crítico", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF18181B))
+                    Switch(
+                        checked = uiState.esGolpeCritico,
+                        onCheckedChange = { viewModel.setGolpeCritico(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFFFF6B2B)
+                        )
+                    )
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
+
+                // 2. Clima en dos filas
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = "Clima", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    val row1 = climaList.take(3)
+                    val row2 = climaList.drop(3)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row1.forEach { climaItem ->
+                            val isSel = uiState.climaSeleccionado.equals(climaItem.nombre, ignoreCase = true)
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { viewModel.setClima(climaItem.nombre) },
+                                leadingIcon = {
+                                    WeatherIcon(
+                                        clima = climaItem.nombre,
+                                        tint = if (isSel) climaItem.color else Color(0xFF71717A),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(climaItem.nombre, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF0F0F2),
+                                    selectedContainerColor = Color(0xFF18181B),
+                                    labelColor = Color(0xFF18181B),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row2.forEach { climaItem ->
+                            val isSel = uiState.climaSeleccionado.equals(climaItem.nombre, ignoreCase = true)
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { viewModel.setClima(climaItem.nombre) },
+                                leadingIcon = {
+                                    WeatherIcon(
+                                        clima = climaItem.nombre,
+                                        tint = if (isSel) climaItem.color else Color(0xFF71717A),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(climaItem.nombre, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF0F0F2),
+                                    selectedContainerColor = Color(0xFF18181B),
+                                    labelColor = Color(0xFF18181B),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
+
+                // 3. Estado del Atacante (dos filas)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "Estado del Atacante", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    val row1Est = estados.take(2)
+                    val row2Est = estados.drop(2)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row1Est.forEach { est ->
+                            val isSel = uiState.estadoAtacante == est
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { viewModel.setEstadoAtacante(est) },
+                                label = { Text(est, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF0F0F2),
+                                    selectedContainerColor = Color(0xFF18181B),
+                                    labelColor = Color(0xFF18181B),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row2Est.forEach { est ->
+                            val isSel = uiState.estadoAtacante == est
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { viewModel.setEstadoAtacante(est) },
+                                label = { Text(est, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF0F0F2),
+                                    selectedContainerColor = Color(0xFF18181B),
+                                    labelColor = Color(0xFF18181B),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
+
+                // 4. Boosts / Modificadores (Ataque, Defensa, At. Esp., Def. Esp., Velocidad)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -483,71 +621,16 @@ fun CalculadoraScreen(
 
                 HorizontalDivider(color = Color(0xFFE4E4E7), thickness = 1.dp)
 
-                // 4.2 DEBAJO: Clima con selector por iconos
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = "Clima", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        climaList.forEach { climaItem ->
-                            val isSel = uiState.climaSeleccionado.equals(climaItem.nombre, ignoreCase = true)
-                            FilterChip(
-                                selected = isSel,
-                                onClick = { viewModel.setClima(climaItem.nombre) },
-                                leadingIcon = {
-                                    WeatherIcon(
-                                        clima = climaItem.nombre,
-                                        tint = if (isSel) climaItem.color else Color(0xFF71717A),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text(climaItem.nombre, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium) },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color(0xFFF0F0F2),
-                                    selectedContainerColor = Color(0xFF18181B),
-                                    labelColor = Color(0xFF18181B),
-                                    selectedLabelColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
-
-                // 4.3 DEBAJO: Estado del Atacante
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = "Estado del Atacante", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        estados.forEach { est ->
-                            val isSel = uiState.estadoAtacante == est
-                            FilterChip(
-                                selected = isSel,
-                                onClick = { viewModel.setEstadoAtacante(est) },
-                                label = { Text(est, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color(0xFFF0F0F2),
-                                    selectedContainerColor = Color(0xFF18181B),
-                                    labelColor = Color(0xFF18181B),
-                                    selectedLabelColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
-
-                // 4.4 DEBAJO: Estado del Defensor
+                // 5. Estado del Defensor (dos filas)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(text = "Estado del Defensor", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    val row1Est = estados.take(2)
+                    val row2Est = estados.drop(2)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        estados.forEach { est ->
+                        row1Est.forEach { est ->
                             val isSel = uiState.estadoDefensor == est
                             FilterChip(
                                 selected = isSel,
@@ -563,23 +646,26 @@ fun CalculadoraScreen(
                             )
                         }
                     }
-                }
-
-                // 4.5 DEBAJO: Golpe Crítico Switch
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "Golpe crítico", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF18181B))
-                    Switch(
-                        checked = uiState.esGolpeCritico,
-                        onCheckedChange = { viewModel.setGolpeCritico(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFFFF6B2B)
-                        )
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row2Est.forEach { est ->
+                            val isSel = uiState.estadoDefensor == est
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { viewModel.setEstadoDefensor(est) },
+                                label = { Text(est, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF0F0F2),
+                                    selectedContainerColor = Color(0xFF18181B),
+                                    labelColor = Color(0xFF18181B),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -825,58 +911,6 @@ fun TipoChip(nombre: String, color: Color) {
 }
 
 @Composable
-fun SwapVertIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 2.dp.toPx()
-        val x1 = size.width * 0.35f
-        drawLine(
-            color = tint,
-            start = Offset(x1, size.height * 0.78f),
-            end = Offset(x1, size.height * 0.22f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(x1, size.height * 0.22f),
-            end = Offset(x1 - size.width * 0.15f, size.height * 0.42f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(x1, size.height * 0.22f),
-            end = Offset(x1 + size.width * 0.15f, size.height * 0.42f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-
-        val x2 = size.width * 0.65f
-        drawLine(
-            color = tint,
-            start = Offset(x2, size.height * 0.22f),
-            end = Offset(x2, size.height * 0.78f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(x2, size.height * 0.78f),
-            end = Offset(x2 - size.width * 0.15f, size.height * 0.58f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(x2, size.height * 0.78f),
-            end = Offset(x2 + size.width * 0.15f, size.height * 0.58f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
 fun WeatherIcon(clima: String, tint: Color, modifier: Modifier = Modifier) {
     when (clima.lowercase()) {
         "sol" -> SunWeatherIcon(modifier = modifier, tint = tint)
@@ -995,6 +1029,58 @@ fun SnowWeatherIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecifi
                 cap = StrokeCap.Round
             )
         }
+    }
+}
+
+@Composable
+fun SwapVertIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 2.dp.toPx()
+        val x1 = size.width * 0.35f
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.78f),
+            end = Offset(x1, size.height * 0.22f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.22f),
+            end = Offset(x1 - size.width * 0.15f, size.height * 0.42f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x1, size.height * 0.22f),
+            end = Offset(x1 + size.width * 0.15f, size.height * 0.42f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+
+        val x2 = size.width * 0.65f
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.22f),
+            end = Offset(x2, size.height * 0.78f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.78f),
+            end = Offset(x2 - size.width * 0.15f, size.height * 0.58f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x2, size.height * 0.78f),
+            end = Offset(x2 + size.width * 0.15f, size.height * 0.58f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
     }
 }
 
