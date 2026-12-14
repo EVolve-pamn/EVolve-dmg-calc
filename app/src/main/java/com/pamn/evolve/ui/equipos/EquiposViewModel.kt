@@ -15,6 +15,7 @@ import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokePasteParser
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
+import com.pamn.evolve.ui.calculadora.DamageCalculator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,7 +38,26 @@ data class EquipoConPokemonUi(
     val modalidad: String,
     val totalPokemonStr: String,
     val isActive: Boolean,
-    val pokemonList: List<PokemonCajaUiItem>
+    val pokemonList: List<PokemonCajaUiItem>,
+    val coberturaOfensiva: CoberturaOfensivaEquipo = CoberturaOfensivaEquipo()
+)
+
+data class CoberturaTipoUi(val tipo: String, val pokemonCount: Int, val moveCount: Int)
+data class CoberturaPokemonUi(
+    val pokemonId: Int,
+    val nombre: String,
+    val movimientosOfensivos: List<String>,
+    val tiposCubiertos: List<String>
+)
+data class CoberturaOfensivaEquipo(
+    val tipos: List<CoberturaTipoUi> = emptyList(),
+    val pokemon: List<CoberturaPokemonUi> = emptyList(),
+    val offensiveMoveCount: Int = 0
+)
+
+private val offensiveCoverageTypes = listOf(
+    "normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground",
+    "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"
 )
 
 data class EquiposUiState(
@@ -153,7 +173,8 @@ class EquiposViewModel(
                         modalidad = "Individual",
                         totalPokemonStr = "${teamPokeUiList.size}/6",
                         isActive = index == _uiState.value.selectedIndex,
-                        pokemonList = teamPokeUiList
+                        pokemonList = teamPokeUiList,
+                        coberturaOfensiva = calculateOffensiveCoverage(teamPokeUiList)
                     )
                 }
 
@@ -192,6 +213,42 @@ class EquiposViewModel(
             )
         )
         _uiState.update { it.copy(equiposList = sampleEquipos) }
+    }
+
+    private fun calculateOffensiveCoverage(team: List<PokemonCajaUiItem>): CoberturaOfensivaEquipo {
+        val perPokemon = team.map { pokemon ->
+            val attacks = pokemon.movimientos.filter { move ->
+                move.categoria.equals("physical", ignoreCase = true) ||
+                    move.categoria.equals("special", ignoreCase = true)
+            }
+            val covered = attacks.flatMap { move ->
+                offensiveCoverageTypes.filter { defenderType ->
+                    DamageCalculator.getTotalTypeEffectiveness(
+                        move.tipo.lowercase().trim(), listOf(defenderType)
+                    ) >= 2.0
+                }
+            }.toSet()
+            CoberturaPokemonUi(
+                pokemonId = pokemon.id,
+                nombre = pokemon.apodo.ifBlank { pokemon.nombre },
+                movimientosOfensivos = attacks.map { it.nombre },
+                tiposCubiertos = offensiveCoverageTypes.filter { it in covered }
+            )
+        }
+        val allAttacks = team.flatMap { pokemon -> pokemon.movimientos.filter { move ->
+            move.categoria.equals("physical", ignoreCase = true) ||
+                move.categoria.equals("special", ignoreCase = true)
+        } }
+        val rows = offensiveCoverageTypes.mapNotNull { defenderType ->
+            val moveCount = allAttacks.count { move ->
+                DamageCalculator.getTotalTypeEffectiveness(
+                    move.tipo.lowercase().trim(), listOf(defenderType)
+                ) >= 2.0
+            }
+            val pokemonCount = perPokemon.count { defenderType in it.tiposCubiertos }
+            if (moveCount == 0) null else CoberturaTipoUi(defenderType, pokemonCount, moveCount)
+        }
+        return CoberturaOfensivaEquipo(rows, perPokemon, allAttacks.size)
     }
 
     fun setSelectedIndex(index: Int) {

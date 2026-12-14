@@ -17,7 +17,9 @@ data class PokemonTipo(
 
 data class MovimientoUi(
     val nombre: String,
-    val colorTipo: Color
+    val colorTipo: Color,
+    val tipo: String = "",
+    val categoria: String = ""
 )
 
 data class PokemonCajaUiItem(
@@ -152,7 +154,9 @@ fun PokemonEntity.toPokemonCajaUiItem(
         movesList.find { it.id == id }?.let { move ->
             MovimientoUi(
                 nombre = move.name.replaceFirstChar { it.uppercase() },
-                colorTipo = parsePokemonTipo(move.type).color
+                colorTipo = parsePokemonTipo(move.type).color,
+                tipo = move.type,
+                categoria = move.damageCategory
             )
         }
     }

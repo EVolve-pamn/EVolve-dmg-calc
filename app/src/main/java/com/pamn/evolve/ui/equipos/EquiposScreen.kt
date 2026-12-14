@@ -117,6 +117,7 @@ fun EquiposScreen(
     if (selectedTeam != null) {
         EquipoDetalleView(
             team = selectedTeam,
+            offensiveCoverage = selectedTeam.coberturaOfensiva,
             userBoxList = uiState.userBoxList,
             onBack = { viewModel.selectTeamDetail(null) },
             onEditarPokemonClick = onEditarPokemonClick,
@@ -334,6 +335,7 @@ fun EquiposScreen(
 @Composable
 fun EquipoDetalleView(
     team: EquipoConPokemonUi,
+    offensiveCoverage: CoberturaOfensivaEquipo = team.coberturaOfensiva,
     userBoxList: List<PokemonCajaUiItem>,
     onBack: () -> Unit,
     onEditarPokemonClick: (PokemonCajaUiItem) -> Unit,
@@ -684,20 +686,7 @@ fun EquipoDetalleView(
                 DebilidadesTabContent(team = team)
             }
             2 -> {
-                // Pestaña "Cobertura"
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Cobertura ofensiva en desarrollo",
-                        fontSize = 14.sp,
-                        color = Color(0xFF71717A),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                CoberturaOfensivaTabContent(coverage = offensiveCoverage)
             }
         }
     }
@@ -805,6 +794,72 @@ fun EquipoDetalleView(
         controller = reorderController,
         pokemon = team.pokemonList.firstOrNull { it.id == reorderController.draggedId }
     )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.CoberturaOfensivaTabContent(coverage: CoberturaOfensivaEquipo) {
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Cobertura ofensiva del equipo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    text = if (coverage.offensiveMoveCount == 0) "Sin movimientos físicos o especiales." else
+                        "${coverage.tipos.size} tipos cubiertos · ${coverage.offensiveMoveCount} movimientos ofensivos",
+                    fontSize = 13.sp, color = Color(0xFFA1A1AA)
+                )
+                if (coverage.tipos.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        coverage.tipos.forEach { row ->
+                            val label = allTypesList.firstOrNull { it.nombreEn == row.tipo }?.nombreEs ?: row.tipo
+                            val color = allTypesList.firstOrNull { it.nombreEn == row.tipo }?.color ?: Color.Gray
+                            Surface(color = color, shape = RoundedCornerShape(8.dp)) {
+                                Text("$label · ${row.pokemonCount}P/${row.moveCount}M", modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text("Cobertura por Pokémon", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
+        if (coverage.pokemon.isEmpty()) {
+            Text("Añade Pokémon al equipo para ver su cobertura ofensiva.", fontSize = 14.sp, color = Color(0xFF71717A))
+        } else {
+            coverage.pokemon.forEach { pokemon ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(pokemon.nombre, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
+                        Text("${pokemon.movimientosOfensivos.size} movimientos físicos/especiales", fontSize = 12.sp, color = Color(0xFF71717A))
+                        Text(
+                            text = pokemon.movimientosOfensivos.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                                ?: "Sin movimientos ofensivos",
+                            fontSize = 12.sp, color = Color(0xFF52525B)
+                        )
+                        if (pokemon.tiposCubiertos.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                pokemon.tiposCubiertos.forEach { type ->
+                                    val info = allTypesList.firstOrNull { it.nombreEn == type }
+                                    Surface(color = info?.color ?: Color.Gray, shape = RoundedCornerShape(7.dp)) {
+                                        Text(info?.nombreEs ?: type, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("No tiene cobertura superefectiva con sus movimientos ofensivos.", fontSize = 12.sp, color = Color(0xFF71717A))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

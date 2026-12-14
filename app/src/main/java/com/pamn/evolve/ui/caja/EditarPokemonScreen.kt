@@ -723,7 +723,9 @@ fun EditarPokemonScreen(
                         catalogMoves.find { it.id == id }?.let { moveEntry ->
                             MovimientoUi(
                                 nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
-                                colorTipo = parsePokemonTipo(moveEntry.type).color
+                                colorTipo = parsePokemonTipo(moveEntry.type).color,
+                                tipo = moveEntry.type,
+                                categoria = moveEntry.damageCategory
                             )
                         }
                     }
