@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,9 +27,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pamn.evolve.data.AbilityEntry
 import com.pamn.evolve.data.HeldItemEntry
@@ -43,10 +44,6 @@ import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.calculadora.DamageCalculator
-import com.pamn.evolve.ui.theme.EVolveTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +52,16 @@ fun EditarPokemonScreen(
     modifier: Modifier = Modifier,
     userRepository: UserDataRepository? = null,
     catalogRepository: CatalogRoomRepository? = null,
+    viewModel: EditarPokemonViewModel = viewModel(
+        factory = if (userRepository != null && catalogRepository != null) {
+            EditarPokemonViewModel.provideFactory(userRepository, catalogRepository)
+        } else {
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = EditarPokemonViewModel() as T
+            }
+        }
+    ),
     onBack: () -> Unit = {},
     onGuardar: (PokemonCajaUiItem) -> Unit = {}
 ) {
@@ -62,116 +69,15 @@ fun EditarPokemonScreen(
         onBack()
     }
 
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(pokemon.id) {
+        viewModel.inicializar(pokemon)
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
-    var apodo by remember { mutableStateOf(pokemon.apodo) }
-    var nivelStr by remember { mutableStateOf(pokemon.nivel.toString()) }
-    val levelInt = (nivelStr.toIntOrNull() ?: pokemon.nivel).coerceIn(1, 100)
-
-    // Catalog caches from Room
-    var species by remember { mutableStateOf<PokemonSpecies?>(null) }
-    var catalogMoves by remember { mutableStateOf<List<MoveEntry>>(emptyList()) }
-    var catalogAbilities by remember { mutableStateOf<List<AbilityEntry>>(emptyList()) }
-    var catalogNatures by remember { mutableStateOf<List<NatureEntry>>(emptyList()) }
-    var catalogItems by remember { mutableStateOf<List<HeldItemEntry>>(emptyList()) }
-
-    // Competitive selections
-    var selectedGender by remember { mutableStateOf(pokemon.genero) }
-    var selectedAbilityName by remember { mutableStateOf(pokemon.habilidad) }
-    var selectedNatureName by remember { mutableStateOf(pokemon.naturaleza) }
-    var selectedItemName by remember { mutableStateOf(pokemon.item ?: "Sin objeto") }
-
-    // Equipped moves (list of move IDs, fixed 4 slots)
-    var equippedMoveIds by remember { mutableStateOf(pokemon.moveIds.distinct().take(4)) }
-
-    // EVs state
-    var evHp by remember { mutableIntStateOf(pokemon.evs.hp.coerceIn(0, 252)) }
-    var evAtk by remember { mutableIntStateOf(pokemon.evs.atk.coerceIn(0, 252)) }
-    var evDef by remember { mutableIntStateOf(pokemon.evs.def.coerceIn(0, 252)) }
-    var evSpa by remember { mutableIntStateOf(pokemon.evs.spa.coerceIn(0, 252)) }
-    var evSpd by remember { mutableIntStateOf(pokemon.evs.spd.coerceIn(0, 252)) }
-    var evSpe by remember { mutableIntStateOf(pokemon.evs.spe.coerceIn(0, 252)) }
-
-    // Dropdown expanded states
-    var isAbilityDropdownExpanded by remember { mutableStateOf(false) }
-    var isNatureDropdownExpanded by remember { mutableStateOf(false) }
-    var isItemDropdownExpanded by remember { mutableStateOf(false) }
-
-    // Move picker sheet
-    var activeMoveSlotIndex by remember { mutableStateOf<Int?>(null) }
-    var moveSearchQuery by remember { mutableStateOf("") }
-
-    // Collect catalog data & saved Room data for this pokemon
-    LaunchedEffect(pokemon.id) {
-        if (catalogRepository != null) {
-            combine(
-                catalogRepository.observeSpecies(),
-                catalogRepository.observeMoves(),
-                catalogRepository.observeAbilities(),
-                catalogRepository.observeNatures(),
-                catalogRepository.observeItems()
-            ) { speciesList, movesList, abilitiesList, naturesList, itemsList ->
-                val foundSpecies = speciesList.find { it.id == pokemon.speciesId }
-                species = foundSpecies
-                catalogMoves = movesList
-                catalogAbilities = abilitiesList
-                catalogNatures = naturesList
-                catalogItems = itemsList
-
-                if (userRepository != null) {
-                    val editData = userRepository.getPokemonForEdit(pokemon.id)
-                    if (editData != null) {
-                        val savedAbilityName = abilitiesList.find { it.id == editData.pokemon.abilityId }?.name
-                        if (savedAbilityName != null) {
-                            selectedAbilityName = savedAbilityName
-                        }
-                        if (editData.moveIds.isNotEmpty()) {
-                            equippedMoveIds = editData.moveIds.distinct().take(4)
-                        }
-                    }
-                }
-
-                if (equippedMoveIds.isEmpty()) {
-                    val resolvedIds = pokemon.movimientos.mapNotNull { uiMove ->
-                        movesList.find { it.name.equals(uiMove.nombre, ignoreCase = true) }?.id
-                    }.distinct().take(4)
-                    if (resolvedIds.isNotEmpty()) {
-                        equippedMoveIds = resolvedIds
-                    }
-                }
-
-                // Ensure 4 move slots are filled with species learnset if < 4
-                if (equippedMoveIds.size < 4 && foundSpecies != null) {
-                    val learnsetMoveIds = foundSpecies.moves.mapNotNull { moveName ->
-                        movesList.find { it.name.equals(moveName, ignoreCase = true) }?.id
-                    }.filter { it !in equippedMoveIds }
-                    equippedMoveIds = (equippedMoveIds + learnsetMoveIds).distinct().take(4)
-                }
-            }.collect {}
-        }
-    }
-
-    val totalEvs = evHp + evAtk + evDef + evSpa + evSpd + evSpe
-
-    fun updateEv(currentValue: Int, newValue: Int): Int {
-        val totalOthers = totalEvs - currentValue
-        val maxAllowedForThisStat = minOf(252, 510 - totalOthers)
-        return newValue.coerceIn(0, maxAllowedForThisStat)
-    }
-
-    val selectedNatureObj = catalogNatures.find { it.name.equals(selectedNatureName, ignoreCase = true) }
-    val baseStatsMap = species?.baseStats ?: mapOf("hp" to 80, "attack" to 80, "defense" to 80, "special-attack" to 80, "special-defense" to 80, "speed" to 80)
-    val calculatedStats = DamageCalculator.calculateStats(
-        baseStats = baseStatsMap,
-        level = levelInt,
-        ivs = pokemon.ivs,
-        evs = Stats(evHp, evAtk, evDef, evSpa, evSpd, evSpe),
-        nature = selectedNatureObj
-    )
-
-    if (species == null || catalogMoves.isEmpty()) {
+    if (uiState.isLoading || uiState.species == null || uiState.catalogMoves.isEmpty()) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -182,6 +88,9 @@ fun EditarPokemonScreen(
         }
         return
     }
+
+    val calculatedStats = uiState.calculatedStats
+    val totalEvs = uiState.totalEvs
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -260,7 +169,7 @@ fun EditarPokemonScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "${pokemon.numeroPokedex} · NIVEL $levelInt",
+                            text = "${pokemon.numeroPokedex} · NIVEL ${uiState.levelInt}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFA1A1AA)
@@ -317,8 +226,8 @@ fun EditarPokemonScreen(
                     )
 
                     OutlinedTextField(
-                        value = apodo,
-                        onValueChange = { apodo = it },
+                        value = uiState.apodo,
+                        onValueChange = { viewModel.actualizarMote(it) },
                         label = { Text("Apodo") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
@@ -331,8 +240,8 @@ fun EditarPokemonScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = nivelStr,
-                            onValueChange = { nivelStr = it },
+                            value = uiState.nivelStr,
+                            onValueChange = { viewModel.actualizarNivelStr(it) },
                             label = { Text("Nivel (1-100)") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
@@ -342,7 +251,7 @@ fun EditarPokemonScreen(
                     }
 
                     // Selector de Género
-                    val possibleGenders = species?.possibleGenders ?: listOf("Male", "Female")
+                    val possibleGenders = uiState.species?.possibleGenders ?: listOf("Male", "Female")
                     val availableGenderChips = mutableListOf<Pair<String, String>>()
                     if (possibleGenders.any { it.equals("Male", ignoreCase = true) || it.equals("Macho", ignoreCase = true) }) {
                         availableGenderChips.add("Macho" to "Macho")
@@ -366,10 +275,10 @@ fun EditarPokemonScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             availableGenderChips.forEach { (label, value) ->
-                                val isSelected = selectedGender.equals(value, ignoreCase = true)
+                                val isSelected = uiState.genero.equals(value, ignoreCase = true)
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { selectedGender = value },
+                                    onClick = { viewModel.actualizarGenero(value) },
                                     label = { Text(label, fontSize = 12.sp) },
                                     shape = RoundedCornerShape(16.dp),
                                     colors = FilterChipDefaults.filterChipColors(
@@ -418,8 +327,8 @@ fun EditarPokemonScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (slotIndex in 0 until 4) {
-                            val moveId = equippedMoveIds.getOrNull(slotIndex)
-                            val moveEntry = if (moveId != null) catalogMoves.find { it.id == moveId } else null
+                            val moveId = uiState.equippedMoveIds.getOrNull(slotIndex)
+                            val moveEntry = if (moveId != null) uiState.catalogMoves.find { it.id == moveId } else null
 
                             Card(
                                 modifier = Modifier
@@ -427,8 +336,7 @@ fun EditarPokemonScreen(
                                     .height(52.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        activeMoveSlotIndex = slotIndex
-                                        moveSearchQuery = ""
+                                        viewModel.setActiveMoveSlotIndex(slotIndex)
                                     },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(
@@ -482,20 +390,22 @@ fun EditarPokemonScreen(
             }
 
             // SECCIÓN 3 - Datos competitivos con mini-desplegables
-            key(pokemon.id, species?.id) {
-                val speciesAbilityNames = species?.abilities ?: listOf(selectedAbilityName)
+            key(pokemon.id, uiState.species?.id) {
+                val speciesAbilityNames = uiState.species?.abilities ?: listOf(uiState.habilidad)
                 val availableAbilities = if (speciesAbilityNames.isNotEmpty()) {
-                    catalogAbilities.filter { ab -> speciesAbilityNames.any { it.equals(ab.name, ignoreCase = true) } }
+                    uiState.catalogAbilities.filter { ab -> speciesAbilityNames.any { it.equals(ab.name, ignoreCase = true) } }
                 } else {
-                    catalogAbilities
+                    uiState.catalogAbilities
                 }
                 val abilityDisplayNames = if (availableAbilities.isNotEmpty()) {
                     availableAbilities.map { it.name }
                 } else if (speciesAbilityNames.isNotEmpty()) {
                     speciesAbilityNames
                 } else {
-                    listOf(selectedAbilityName)
+                    listOf(uiState.habilidad)
                 }
+
+                val selectedNatureObj = uiState.catalogNatures.find { it.name.equals(uiState.naturaleza, ignoreCase = true) }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -516,17 +426,17 @@ fun EditarPokemonScreen(
                             color = Color(0xFF18181B)
                         )
 
-                        // 1. Mini-desplegable Habilidad de la especie real
+                        // 1. Mini-desplegable Habilidad
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = selectedAbilityName,
+                                value = uiState.habilidad,
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Habilidad") },
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { isAbilityDropdownExpanded = true },
+                                    .clickable { viewModel.setAbilityDropdownExpanded(true) },
                                 enabled = false,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     disabledTextColor = Color(0xFF18181B),
@@ -538,18 +448,18 @@ fun EditarPokemonScreen(
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clickable { isAbilityDropdownExpanded = true }
+                                    .clickable { viewModel.setAbilityDropdownExpanded(true) }
                             )
                             DropdownMenu(
-                                expanded = isAbilityDropdownExpanded,
-                                onDismissRequest = { isAbilityDropdownExpanded = false }
+                                expanded = uiState.isAbilityDropdownExpanded,
+                                onDismissRequest = { viewModel.setAbilityDropdownExpanded(false) }
                             ) {
                                 abilityDisplayNames.forEach { abName ->
                                     DropdownMenuItem(
                                         text = { Text(abName) },
                                         onClick = {
-                                            selectedAbilityName = abName
-                                            isAbilityDropdownExpanded = false
+                                            viewModel.actualizarHabilidad(abName)
+                                            viewModel.setAbilityDropdownExpanded(false)
                                         }
                                     )
                                 }
@@ -559,7 +469,7 @@ fun EditarPokemonScreen(
                         // 2. Mini-desplegable Naturaleza
                         Box(modifier = Modifier.fillMaxWidth()) {
                             fun formatNatureDisplay(nature: NatureEntry?): String {
-                                if (nature == null) return selectedNatureName
+                                if (nature == null) return uiState.naturaleza
                                 val inc = formatStatShort(nature.increasedStat)
                                 val dec = formatStatShort(nature.decreasedStat)
                                 return if (inc != null && dec != null && inc != dec) {
@@ -579,7 +489,7 @@ fun EditarPokemonScreen(
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { isNatureDropdownExpanded = true },
+                                    .clickable { viewModel.setNatureDropdownExpanded(true) },
                                 enabled = false,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     disabledTextColor = Color(0xFF18181B),
@@ -591,13 +501,13 @@ fun EditarPokemonScreen(
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clickable { isNatureDropdownExpanded = true }
+                                    .clickable { viewModel.setNatureDropdownExpanded(true) }
                             )
                             DropdownMenu(
-                                expanded = isNatureDropdownExpanded,
-                                onDismissRequest = { isNatureDropdownExpanded = false }
+                                expanded = uiState.isNatureDropdownExpanded,
+                                onDismissRequest = { viewModel.setNatureDropdownExpanded(false) }
                             ) {
-                                val naturesListToDisplay = if (catalogNatures.isNotEmpty()) catalogNatures else listOf(
+                                val naturesListToDisplay = if (uiState.catalogNatures.isNotEmpty()) uiState.catalogNatures else listOf(
                                     NatureEntry(1, "Firme", "attack", "special-attack"),
                                     NatureEntry(2, "Modesta", "special-attack", "attack"),
                                     NatureEntry(3, "Alegre", "speed", "special-attack"),
@@ -608,8 +518,8 @@ fun EditarPokemonScreen(
                                     DropdownMenuItem(
                                         text = { Text(formatNatureDisplay(nat)) },
                                         onClick = {
-                                            selectedNatureName = nat.name
-                                            isNatureDropdownExpanded = false
+                                            viewModel.actualizarNaturaleza(nat.name)
+                                            viewModel.setNatureDropdownExpanded(false)
                                         }
                                     )
                                 }
@@ -619,14 +529,14 @@ fun EditarPokemonScreen(
                         // 3. Mini-desplegable Objeto equipado
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = selectedItemName,
+                                value = uiState.objeto ?: "Sin objeto",
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Objeto equipado") },
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { isItemDropdownExpanded = true },
+                                    .clickable { viewModel.setItemDropdownExpanded(true) },
                                 enabled = false,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     disabledTextColor = Color(0xFF18181B),
@@ -638,29 +548,29 @@ fun EditarPokemonScreen(
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clickable { isItemDropdownExpanded = true }
+                                    .clickable { viewModel.setItemDropdownExpanded(true) }
                             )
                             DropdownMenu(
-                                expanded = isItemDropdownExpanded,
-                                onDismissRequest = { isItemDropdownExpanded = false }
+                                expanded = uiState.isItemDropdownExpanded,
+                                onDismissRequest = { viewModel.setItemDropdownExpanded(false) }
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("Sin objeto") },
                                     onClick = {
-                                        selectedItemName = "Sin objeto"
-                                        isItemDropdownExpanded = false
+                                        viewModel.actualizarObjeto(null)
+                                        viewModel.setItemDropdownExpanded(false)
                                     }
                                 )
                                 val validItemSlugs = setOf("choice-band", "choice-specs", "choice-scarf", "life-orb", "expert-belt", "assault-vest")
-                                val filteredItems = catalogItems.filter { itemEntry ->
+                                val filteredItems = uiState.catalogItems.filter { itemEntry ->
                                     DamageCalculator.normalize(itemEntry.name) in validItemSlugs
                                 }
                                 filteredItems.forEach { itemEntry ->
                                     DropdownMenuItem(
                                         text = { Text(PokePasteExporter.formatTitle(itemEntry.name)) },
                                         onClick = {
-                                            selectedItemName = itemEntry.name
-                                            isItemDropdownExpanded = false
+                                            viewModel.actualizarObjeto(itemEntry.name)
+                                            viewModel.setItemDropdownExpanded(false)
                                         }
                                     )
                                 }
@@ -712,12 +622,12 @@ fun EditarPokemonScreen(
                         trackColor = Color(0xFFF0F0F2)
                     )
 
-                    EvStatRow(label = "PS", statValue = calculatedStats.hp, currentEv = evHp, onEvChange = { evHp = updateEv(evHp, it) })
-                    EvStatRow(label = "Ataque", statValue = calculatedStats.atk, currentEv = evAtk, onEvChange = { evAtk = updateEv(evAtk, it) })
-                    EvStatRow(label = "Defensa", statValue = calculatedStats.def, currentEv = evDef, onEvChange = { evDef = updateEv(evDef, it) })
-                    EvStatRow(label = "Atq. Esp", statValue = calculatedStats.spa, currentEv = evSpa, onEvChange = { evSpa = updateEv(evSpa, it) })
-                    EvStatRow(label = "Def. Esp", statValue = calculatedStats.spd, currentEv = evSpd, onEvChange = { evSpd = updateEv(evSpd, it) })
-                    EvStatRow(label = "Velocidad", statValue = calculatedStats.spe, currentEv = evSpe, onEvChange = { evSpe = updateEv(evSpe, it) })
+                    EvStatRow(label = "PS", statValue = calculatedStats.hp, currentEv = uiState.evs.hp, onEvChange = { viewModel.actualizarEv("hp", it) })
+                    EvStatRow(label = "Ataque", statValue = calculatedStats.atk, currentEv = uiState.evs.atk, onEvChange = { viewModel.actualizarEv("atk", it) })
+                    EvStatRow(label = "Defensa", statValue = calculatedStats.def, currentEv = uiState.evs.def, onEvChange = { viewModel.actualizarEv("def", it) })
+                    EvStatRow(label = "Atq. Esp", statValue = calculatedStats.spa, currentEv = uiState.evs.spa, onEvChange = { viewModel.actualizarEv("spa", it) })
+                    EvStatRow(label = "Def. Esp", statValue = calculatedStats.spd, currentEv = uiState.evs.spd, onEvChange = { viewModel.actualizarEv("spd", it) })
+                    EvStatRow(label = "Velocidad", statValue = calculatedStats.spe, currentEv = uiState.evs.spe, onEvChange = { viewModel.actualizarEv("spe", it) })
                 }
             }
 
@@ -726,73 +636,9 @@ fun EditarPokemonScreen(
             // Botón Guardar Cambios
             Button(
                 onClick = {
-                    val finalGender = when {
-                        selectedGender.equals("Macho", ignoreCase = true) || selectedGender.equals("Male", ignoreCase = true) -> Gender.Male
-                        selectedGender.equals("Hembra", ignoreCase = true) || selectedGender.equals("Female", ignoreCase = true) -> Gender.Female
-                        else -> Gender.NoGender
+                    viewModel.guardarCambios { updatedUiItem ->
+                        onGuardar(updatedUiItem)
                     }
-
-                    val finalNatureId = catalogNatures.find { it.name.equals(selectedNatureName, ignoreCase = true) }?.id ?: pokemon.natureId
-                    val finalAbilityId = catalogAbilities.find { it.name.equals(selectedAbilityName, ignoreCase = true) }?.id ?: pokemon.abilityId
-                    val finalItemId = if (selectedItemName != "Sin objeto") catalogItems.find { it.name.equals(selectedItemName, ignoreCase = true) }?.id else null
-
-                    val validMoveIds = equippedMoveIds.distinct().take(4).ifEmpty {
-                        pokemon.moveIds.ifEmpty { catalogMoves.take(1).map { it.id } }
-                    }
-
-                    val updatedMovimientos = validMoveIds.mapNotNull { id ->
-                        catalogMoves.find { it.id == id }?.let { moveEntry ->
-                            MovimientoUi(
-                                nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
-                                colorTipo = parsePokemonTipo(moveEntry.type).color,
-                                tipo = moveEntry.type,
-                                categoria = moveEntry.damageCategory
-                            )
-                        }
-                    }
-
-                    val updatedUiItem = pokemon.copy(
-                        apodo = apodo.ifBlank { pokemon.nombre },
-                        nivel = levelInt,
-                        genero = when (finalGender) {
-                            Gender.Male -> "Macho"
-                            Gender.Female -> "Hembra"
-                            Gender.NoGender -> "Sin género"
-                        },
-                        habilidad = selectedAbilityName,
-                        naturaleza = selectedNatureName,
-                        item = if (selectedItemName != "Sin objeto") selectedItemName else null,
-                        evs = Stats(evHp, evAtk, evDef, evSpa, evSpd, evSpe),
-                        natureId = if (finalNatureId > 0) finalNatureId else 1,
-                        abilityId = if (finalAbilityId > 0) finalAbilityId else 1,
-                        itemId = finalItemId,
-                        moveIds = validMoveIds,
-                        movimientos = updatedMovimientos
-                    )
-
-                    if (userRepository != null) {
-                        val entity = PokemonEntity(
-                            id = pokemon.id,
-                            speciesId = pokemon.speciesId,
-                            nickname = updatedUiItem.apodo,
-                            level = updatedUiItem.nivel,
-                            gender = finalGender,
-                            natureId = updatedUiItem.natureId,
-                            abilityId = updatedUiItem.abilityId,
-                            itemId = updatedUiItem.itemId,
-                            ivs = updatedUiItem.ivs,
-                            evs = updatedUiItem.evs
-                        )
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try {
-                                userRepository.updatePokemon(entity, validMoveIds)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        }
-                    }
-
-                    onGuardar(updatedUiItem)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -812,29 +658,29 @@ fun EditarPokemonScreen(
         }
     }
 
-    // Modal Bottom Sheet para Seleccionar Movimiento para un Slot (Filtrado al learnset de species)
-    if (activeMoveSlotIndex != null) {
-        val slotIndex = activeMoveSlotIndex!!
+    // Modal Bottom Sheet para Seleccionar Movimiento para un Slot
+    if (uiState.activeMoveSlotIndex != null) {
+        val slotIndex = uiState.activeMoveSlotIndex!!
 
-        val speciesMoveNames = species?.moves ?: emptyList()
+        val speciesMoveNames = uiState.species?.moves ?: emptyList()
         val availableMovesForSpecies = if (speciesMoveNames.isNotEmpty()) {
-            catalogMoves.filter { move -> speciesMoveNames.any { it.equals(move.name, ignoreCase = true) } }
+            uiState.catalogMoves.filter { move -> speciesMoveNames.any { it.equals(move.name, ignoreCase = true) } }
         } else {
-            catalogMoves
+            uiState.catalogMoves
         }
 
         val candidateMoves = availableMovesForSpecies.filter { move ->
-            val isEquippedOtherSlot = equippedMoveIds.mapIndexedNotNull { idx, id ->
+            val isEquippedOtherSlot = uiState.equippedMoveIds.mapIndexedNotNull { idx, id ->
                 if (idx != slotIndex) id else null
             }.contains(move.id)
             !isEquippedOtherSlot
         }.filter { move ->
-            if (moveSearchQuery.isBlank()) true
-            else move.name.contains(moveSearchQuery, ignoreCase = true) || move.type.contains(moveSearchQuery, ignoreCase = true)
+            if (uiState.moveSearchQuery.isBlank()) true
+            else move.name.contains(uiState.moveSearchQuery, ignoreCase = true) || move.type.contains(uiState.moveSearchQuery, ignoreCase = true)
         }
 
         ModalBottomSheet(
-            onDismissRequest = { activeMoveSlotIndex = null },
+            onDismissRequest = { viewModel.setActiveMoveSlotIndex(null) },
             containerColor = Color(0xFFF5F5F7)
         ) {
             Column(
@@ -858,8 +704,8 @@ fun EditarPokemonScreen(
                 }
 
                 OutlinedTextField(
-                    value = moveSearchQuery,
-                    onValueChange = { moveSearchQuery = it },
+                    value = uiState.moveSearchQuery,
+                    onValueChange = { viewModel.setMoveSearchQuery(it) },
                     placeholder = { Text("Buscar movimiento...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -892,14 +738,8 @@ fun EditarPokemonScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        val updated = equippedMoveIds.toMutableList()
-                                        if (slotIndex < updated.size) {
-                                            updated[slotIndex] = moveEntry.id
-                                        } else {
-                                            updated.add(moveEntry.id)
-                                        }
-                                        equippedMoveIds = updated
-                                        activeMoveSlotIndex = null
+                                        viewModel.actualizarMovimiento(slotIndex, moveEntry.id)
+                                        viewModel.setActiveMoveSlotIndex(null)
                                     },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
