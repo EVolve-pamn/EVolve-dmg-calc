@@ -97,72 +97,6 @@ object PokemonEsTranslator {
         "banda focus" to "Banda Focus"
     )
 
-    private val abilityTranslations = mapOf(
-        "overgrow" to "Espesura",
-        "blaze" to "Mar Llamas",
-        "torrent" to "Torrente",
-        "shield-dust" to "Polvo Escudo",
-        "shed-skin" to "Mudar",
-        "compound-eyes" to "Ojo Compuesto",
-        "swarm" to "Enjambre",
-        "keen-eye" to "Vista Lince",
-        "run-away" to "Fuga",
-        "intimidate" to "Intimidación",
-        "static" to "Electricidad Estática",
-        "sand-veil" to "Velo Arena",
-        "synchronize" to "Sincronía",
-        "levitate" to "Levitación",
-        "pressure" to "Presión",
-        "thick-fat" to "Sebo",
-        "chlorophyll" to "Clorofila",
-        "huge-power" to "Potencia",
-        "pure-power" to "Energía Pura",
-        "guts" to "Agallas",
-        "multiscale" to "Compensación",
-        "technician" to "Experto",
-        "adaptability" to "Adaptable",
-        "shadow-shield" to "Guardia Espectro",
-        "flash-fire" to "Absorbe Fuego",
-        "water-absorb" to "Absorbe Agua",
-        "storm-drain" to "Colector",
-        "dry-skin" to "Piel Seca",
-        "volt-absorb" to "Absorbe Electricidad",
-        "lightning-rod" to "Pararrayos",
-        "motor-drive" to "Electromotor"
-    )
-
-    private val moveTranslations = mapOf(
-        "thunderbolt" to "Rayo",
-        "flamethrower" to "Lanzallamas",
-        "ice-beam" to "Rayo Hielo",
-        "earthquake" to "Terremoto",
-        "surf" to "Surf",
-        "close-combat" to "Abocajarro",
-        "dragon-claw" to "Garra Dragón",
-        "stone-edge" to "Roca Afilada",
-        "swords-dance" to "Danza Espada",
-        "shadow-ball" to "Bola Sombra",
-        "psychic" to "Psíquico",
-        "scald" to "Escaldar",
-        "u-turn" to "Ida y Vuelta",
-        "volt-switch" to "Voltiocambio",
-        "roost" to "Respiro",
-        "recover" to "Recuperación",
-        "protect" to "Protección",
-        "substitute" to "Sustituto",
-        "toxic" to "Tóxico",
-        "stealth-rock" to "Trampa Rocas",
-        "knock-off" to "Desarme",
-        "facade" to "Imagen",
-        "hex" to "Infortunio",
-        "venoshock" to "Carga Tóxica",
-        "acrobatics" to "Acróbata",
-        "body-press" to "Plancha Corporal",
-        "psyshock" to "Psicocarga",
-        "psystrike" to "Onda Mental",
-        "secret-sword" to "Espada Santa"
-    )
-
     fun traducirNaturaleza(naturaleza: String?): String {
         if (naturaleza.isNullOrBlank()) return ""
         val key = cleanName(naturaleza)
@@ -181,13 +115,11 @@ object PokemonEsTranslator {
         if (habilidad.isNullOrBlank() || habilidad.equals("Desconocida", ignoreCase = true)) {
             return "Desconocida"
         }
-        val key = cleanName(habilidad)
-        return abilityTranslations[key] ?: formatTitle(habilidad)
+        return formatTitle(habilidad)
     }
 
     fun traducirMovimiento(movimiento: String?): String {
         if (movimiento.isNullOrBlank()) return ""
-        val key = cleanName(movimiento)
-        return moveTranslations[key] ?: formatTitle(movimiento)
+        return formatTitle(movimiento)
     }
 }

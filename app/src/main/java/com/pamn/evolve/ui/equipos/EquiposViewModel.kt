@@ -300,8 +300,9 @@ class EquiposViewModel(
         val userRepo = userRepository ?: return
         viewModelScope.launch {
             try {
+                val nextIndex = _uiState.value.equiposList.size + 1
                 val finalName = if (nombre.isBlank()) {
-                    "Untitled Team ${(1000..9999).random()}"
+                    "Equipo de Combate $nextIndex"
                 } else {
                     nombre.trim()
                 }
@@ -365,8 +366,9 @@ class EquiposViewModel(
                 }
 
                 if (savedPokeIds.isNotEmpty()) {
+                    val nextIndex = _uiState.value.equiposList.size + 1
                     val finalName = if (nombre.isBlank()) {
-                        "Untitled Team ${(1000..9999).random()}"
+                        "Equipo de Combate $nextIndex"
                     } else {
                         nombre.trim()
                     }

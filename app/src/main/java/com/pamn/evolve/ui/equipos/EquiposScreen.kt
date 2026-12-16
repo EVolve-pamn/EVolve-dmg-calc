@@ -43,6 +43,7 @@ import com.pamn.evolve.ui.tools.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.ReorderDragController
 import com.pamn.evolve.ui.theme.EVolveTheme
+import com.pamn.evolve.ui.tools.PokemonEsTranslator
 
 data class AttackerTypeInfo(
     val nombreEs: String,
@@ -70,28 +71,6 @@ val allTypesList = listOf(
     AttackerTypeInfo("Acero", "steel", Color(0xB7B7CE)),
     AttackerTypeInfo("Hada", "fairy", Color(0xD685AD))
 )
-
-fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
-    "planta", "grass" -> "grass"
-    "veneno", "poison" -> "poison"
-    "fuego", "fire" -> "fire"
-    "agua", "water" -> "water"
-    "volador", "flying" -> "flying"
-    "eléctrico", "electrico", "electric" -> "electric"
-    "lucha", "fighting" -> "fighting"
-    "acero", "steel" -> "steel"
-    "roca", "rock" -> "rock"
-    "siniestro", "dark" -> "dark"
-    "psíquico", "psiquico", "psychic" -> "psychic"
-    "hada", "fairy" -> "fairy"
-    "fantasma", "ghost" -> "ghost"
-    "normal" -> "normal"
-    "bicho", "bug" -> "bug"
-    "dragón", "dragon" -> "dragon"
-    "hielo", "ice" -> "ice"
-    "tierra", "ground" -> "ground"
-    else -> name.lowercase()
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -240,14 +219,14 @@ fun EquiposScreen(
                         .heightIn(min = 48.dp)
                         .shadow(8.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5722)),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Text(
                         text = "Crear nuevo equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
@@ -581,14 +560,14 @@ fun EquipoDetalleView(
                                     }
 
                                     Text(
-                                        text = "Objeto: ${poke.item ?: "Sin objeto"}",
+                                        text = "Objeto: ${PokemonEsTranslator.traducirObjeto(poke.item)}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
                                     )
 
                                     Text(
-                                        text = "Habilidad: ${poke.habilidad}",
+                                        text = "Habilidad: ${PokemonEsTranslator.traducirHabilidad(poke.habilidad)}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
@@ -614,7 +593,7 @@ fun EquipoDetalleView(
                                                             .background(mov.colorTipo)
                                                     )
                                                     Text(
-                                                        text = mov.nombre,
+                                                        text = PokemonEsTranslator.traducirMovimiento(mov.nombre),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color.White,
@@ -631,10 +610,10 @@ fun EquipoDetalleView(
                                             .fillMaxWidth()
                                             .heightIn(min = 36.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                         contentPadding = PaddingValues(vertical = 4.dp)
                                     ) {
-                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                                     }
                                 }
                             }
@@ -1473,7 +1452,8 @@ fun ModalCrearEquipoSheet(
                         .shadow(4.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFF6B2B),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         disabledContainerColor = Color(0xFFD4D4D8)
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp)
@@ -1482,7 +1462,7 @@ fun ModalCrearEquipoSheet(
                         text = "Guardar equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             } else {
@@ -1526,7 +1506,8 @@ fun ModalCrearEquipoSheet(
                         .shadow(4.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFF6B2B),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         disabledContainerColor = Color(0xFFD4D4D8)
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp)
@@ -1535,7 +1516,7 @@ fun ModalCrearEquipoSheet(
                         text = "Importar y crear equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
