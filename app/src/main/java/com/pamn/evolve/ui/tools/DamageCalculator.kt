@@ -292,7 +292,7 @@ object DamageCalculator {
         moveType: String,
         moveCategory: String,
         movePower: Int?,
-        clima: String = "Ninguno",
+        clima: String = "None",
         esGolpeCritico: Boolean = false,
         moveName: String? = null,
         attackerItem: String? = null,
@@ -328,7 +328,7 @@ object DamageCalculator {
         } else 1.0
 
         if (cat == "status" || power == 0 || typeEff == 0.0) {
-            val statusLabel = if (cat == "status") "Estado" else "Inmune"
+            val statusLabel = if (cat == "status") "Status" else "Immune"
             return DamageResult(
                 minDamage = 0,
                 maxDamage = 0,
@@ -499,7 +499,7 @@ object DamageCalculator {
         val critMult = if (esGolpeCritico) 1.5 else 1.0
 
         var burnMult = 1.0
-        val isBurned = attackerStatus.equals("Quemado", ignoreCase = true) || attackerStatus.equals("burn", ignoreCase = true)
+        val isBurned = attackerStatus.equals("Quemado", ignoreCase = true) || attackerStatus.equals("Burn", ignoreCase = true) || attackerStatus.equals("Burned", ignoreCase = true)
         if (isPhysical && isBurned) {
             val ignoresBurn = normAtkAbility == "guts" || normMoveName == "facade"
             if (!ignoresBurn) {
@@ -529,12 +529,12 @@ object DamageCalculator {
         val maxPct = (maxRollDamage.toDouble() / defenderHp) * 100.0
 
         val (koTitle, koSubtitle) = when {
-            minRollDamage >= defenderHp -> "OHKO" to "100 % seguro"
-            maxRollDamage >= defenderHp -> "OHKO" to "Probabilidad"
-            2 * minRollDamage >= defenderHp -> "2HKO" to "100 % seguro"
-            2 * maxRollDamage >= defenderHp -> "2HKO" to "Probabilidad"
-            3 * maxRollDamage >= defenderHp -> "3HKO" to "Probabilidad"
-            else -> "4HKO+" to "Poco efectivo"
+            minRollDamage >= defenderHp -> "OHKO" to "100% guaranteed"
+            maxRollDamage >= defenderHp -> "OHKO" to "Chance"
+            2 * minRollDamage >= defenderHp -> "2HKO" to "100% guaranteed"
+            2 * maxRollDamage >= defenderHp -> "2HKO" to "Chance"
+            3 * maxRollDamage >= defenderHp -> "3HKO" to "Chance"
+            else -> "4HKO+" to "Not very effective"
         }
 
         fun formatPct(v: Double): String = String.format("%.1f", v).replace('.', ',')

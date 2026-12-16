@@ -145,11 +145,11 @@ class CajaViewModel(
                     )
                 }
             } catch (e: Exception) {
-                Log.e("CatalogSync", "Error en la sincronización del catálogo", e)
+                Log.e("CatalogSync", "Catalog sync error", e)
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
-                        syncErrorMessage = e.localizedMessage ?: "Error de red al sincronizar la Pokédex"
+                        syncErrorMessage = e.localizedMessage ?: "Network error while syncing the Pokédex"
                     )
                 }
             }
@@ -281,7 +281,7 @@ class CajaViewModel(
         val userRepo = userRepository
         if (userRepo == null) {
             _uiState.update {
-                it.copy(isPokePasteModalOpen = false, pokePasteResultText = "No se pudo importar: el almacenamiento no está disponible.")
+                it.copy(isPokePasteModalOpen = false, pokePasteResultText = "Import failed: storage is unavailable.")
             }
             return
         }
@@ -290,7 +290,7 @@ class CajaViewModel(
             val parsedPokemon = PokePasteParser.parseBlocks(rawText)
             if (parsedPokemon.isEmpty()) {
                 _uiState.update {
-                    it.copy(isPokePasteModalOpen = false, pokePasteResultText = "No se encontró ningún Pokémon válido en el texto pegado.")
+                    it.copy(isPokePasteModalOpen = false, pokePasteResultText = "No valid Pokémon were found in the pasted text.")
                 }
                 return@launch
             }
@@ -307,7 +307,7 @@ class CajaViewModel(
                         itemsList = itemsCache,
                         movesList = movesCache
                     ) ?: run {
-                        failures += "${parsed.speciesName}: especie no encontrada"
+                        failures += "${parsed.speciesName}: species not found"
                         continue
                     }
                     val newId = userRepo.savePokemon(entity, moveIds)
@@ -319,9 +319,9 @@ class CajaViewModel(
             }
 
             val result = buildString {
-                append("Pokémon importados: $importedCount de ${parsedPokemon.size}.")
+                append("Pokémon imported: $importedCount of ${parsedPokemon.size}.")
                 if (failures.isNotEmpty()) {
-                    append("\n\nNo se pudieron importar:\n")
+                    append("\n\nCould not import:\n")
                     append(failures.joinToString("\n"))
                 }
             }

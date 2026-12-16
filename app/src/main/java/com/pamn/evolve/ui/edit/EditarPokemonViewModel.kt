@@ -30,9 +30,9 @@ data class EditarPokemonUiState(
     val pokemon: PokemonCajaUiItem? = null,
     val apodo: String = "",
     val nivelStr: String = "50",
-    val genero: String = "Macho",
+    val genero: String = "Male",
     val habilidad: String = "",
-    val naturaleza: String = "Firme",
+    val naturaleza: String = "Adamant",
     val objeto: String? = null,
     val equippedMoveIds: List<Int> = emptyList(),
     val ivs: Stats = Stats(31, 31, 31, 31, 31, 31),
@@ -344,9 +344,9 @@ class EditarPokemonViewModel(
             apodo = state.apodo.ifBlank { pokemon.nombre },
             nivel = state.levelInt,
             genero = when (finalGender) {
-                Gender.Male -> "Macho"
-                Gender.Female -> "Hembra"
-                Gender.NoGender -> "Sin género"
+                Gender.Male -> "Male"
+                Gender.Female -> "Female"
+                Gender.NoGender -> "Genderless"
             },
             habilidad = state.habilidad,
             naturaleza = state.naturaleza,

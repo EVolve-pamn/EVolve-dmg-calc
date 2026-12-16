@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.edit
+package com.pamn.evolve.ui.caja
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -19,12 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -36,14 +33,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.pamn.evolve.data.AbilityEntry
+import com.pamn.evolve.data.HeldItemEntry
+import com.pamn.evolve.data.MoveEntry
 import com.pamn.evolve.data.NatureEntry
+import com.pamn.evolve.data.PokemonSpecies
+import com.pamn.evolve.data.local.user.entity.PokemonEntity
+import com.pamn.evolve.data.model.Gender
+import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.caja.PokemonCajaUiItem
-import com.pamn.evolve.ui.caja.parsePokemonTipo
-import com.pamn.evolve.ui.tools.PokemonEsTranslator
-import com.pamn.evolve.ui.tools.DamageCalculator
-import com.pamn.evolve.ui.tools.PokePasteExporter
+import com.pamn.evolve.ui.calculadora.DamageCalculator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,106 +142,63 @@ fun EditarPokemonScreen(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF18181B))
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Box(
+                        modifier = Modifier
+                            .size(88.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF27272A)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(88.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF27272A)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AsyncImage(
-                                model = pokemon.spriteUrl,
-                                contentDescription = pokemon.nombre,
-                                modifier = Modifier.size(72.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "${pokemon.numeroPokedex} · NIVEL ${uiState.levelInt}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFA1A1AA)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = pokemon.nombre,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                pokemon.tipos.forEach { tipo ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(tipo.color)
-                                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = tipo.nombre,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        AsyncImage(
+                            model = pokemon.spriteUrl,
+                            contentDescription = pokemon.nombre,
+                            modifier = Modifier.size(72.dp)
+                        )
                     }
 
-                    val statSummaryItems = listOf(
-                        "PS" to calculatedStats.hp,
-                        "ATQ" to calculatedStats.atk,
-                        "DEF" to calculatedStats.def,
-                        "SPA" to calculatedStats.spa,
-                        "SPD" to calculatedStats.spd,
-                        "SPE" to calculatedStats.spe
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        statSummaryItems.forEach { (label, value) ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF27272A))
-                                    .padding(vertical = 6.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFA1A1AA)
-                                )
-                                Text(
-                                    text = value.toString(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                        Text(
+                            text = "${pokemon.numeroPokedex} · NIVEL ${uiState.levelInt}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFA1A1AA)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = pokemon.nombre,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pokemon.tipos.forEach { tipo ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(tipo.color)
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = tipo.nombre,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }
@@ -406,7 +363,7 @@ fun EditarPokemonScreen(
                                                     .background(parsePokemonTipo(moveEntry.type).color)
                                             )
                                             Text(
-                                                text = PokemonEsTranslator.traducirMovimiento(moveEntry.name),
+                                                text = moveEntry.name.replaceFirstChar { it.uppercase() },
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF18181B)
@@ -472,7 +429,7 @@ fun EditarPokemonScreen(
                         // 1. Mini-desplegable Habilidad
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = PokemonEsTranslator.traducirHabilidad(uiState.habilidad),
+                                value = uiState.habilidad,
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Habilidad") },
@@ -499,7 +456,7 @@ fun EditarPokemonScreen(
                             ) {
                                 abilityDisplayNames.forEach { abName ->
                                     DropdownMenuItem(
-                                        text = { Text(PokemonEsTranslator.traducirHabilidad(abName)) },
+                                        text = { Text(abName) },
                                         onClick = {
                                             viewModel.actualizarHabilidad(abName)
                                             viewModel.setAbilityDropdownExpanded(false)
@@ -512,14 +469,13 @@ fun EditarPokemonScreen(
                         // 2. Mini-desplegable Naturaleza
                         Box(modifier = Modifier.fillMaxWidth()) {
                             fun formatNatureDisplay(nature: NatureEntry?): String {
-                                val translatedName = PokemonEsTranslator.traducirNaturaleza(nature?.name ?: uiState.naturaleza)
-                                if (nature == null) return translatedName
+                                if (nature == null) return uiState.naturaleza
                                 val inc = formatStatShort(nature.increasedStat)
                                 val dec = formatStatShort(nature.decreasedStat)
                                 return if (inc != null && dec != null && inc != dec) {
-                                    "$translatedName (+$inc, -$dec)"
+                                    "${nature.name} (+$inc, -$dec)"
                                 } else {
-                                    "$translatedName (Neutra)"
+                                    "${nature.name} (Neutra)"
                                 }
                             }
 
@@ -573,7 +529,7 @@ fun EditarPokemonScreen(
                         // 3. Mini-desplegable Objeto equipado
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = PokemonEsTranslator.traducirObjeto(uiState.objeto),
+                                value = uiState.objeto ?: "Sin objeto",
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Objeto equipado") },
@@ -611,7 +567,7 @@ fun EditarPokemonScreen(
                                 }
                                 filteredItems.forEach { itemEntry ->
                                     DropdownMenuItem(
-                                        text = { Text(PokemonEsTranslator.traducirObjeto(itemEntry.name)) },
+                                        text = { Text(PokePasteExporter.formatTitle(itemEntry.name)) },
                                         onClick = {
                                             viewModel.actualizarObjeto(itemEntry.name)
                                             viewModel.setItemDropdownExpanded(false)
@@ -689,14 +645,14 @@ fun EditarPokemonScreen(
                     .heightIn(min = 48.dp)
                     .shadow(4.dp, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
                 Text(
                     text = "Guardar cambios",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = Color.White
                 )
             }
         }
@@ -807,7 +763,7 @@ fun EditarPokemonScreen(
                                                 .background(parsePokemonTipo(moveEntry.type).color)
                                         )
                                         Text(
-                                            text = PokemonEsTranslator.traducirMovimiento(moveEntry.name),
+                                            text = moveEntry.name.replaceFirstChar { it.uppercase() },
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF18181B)
@@ -942,16 +898,16 @@ fun CopyIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
         drawRoundRect(
             color = tint,
             topLeft = Offset(size.width * 0.14f, size.height * 0.12f),
-            size = Size(rectWidth, rectHeight),
-            cornerRadius = CornerRadius(cornerRadius),
-            style = Stroke(strokeWidth)
+            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
         )
         drawRoundRect(
             color = tint,
             topLeft = Offset(frontLeft, frontTop),
-            size = Size(rectWidth, rectHeight),
-            cornerRadius = CornerRadius(cornerRadius),
-            style = Stroke(strokeWidth)
+            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
         )
     }
 }

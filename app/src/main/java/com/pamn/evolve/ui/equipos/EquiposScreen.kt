@@ -35,15 +35,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.edit.BackArrowIcon
-import com.pamn.evolve.ui.edit.CloseXMarkIcon
-import com.pamn.evolve.ui.edit.CopyIcon
+import com.pamn.evolve.ui.caja.BackArrowIcon
+import com.pamn.evolve.ui.caja.CloseXMarkIcon
+import com.pamn.evolve.ui.caja.CopyIcon
 import com.pamn.evolve.ui.caja.DraggedPokemonOverlay
-import com.pamn.evolve.ui.tools.PokePasteExporter
+import com.pamn.evolve.ui.caja.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.ReorderDragController
+import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.calculadora.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
-import com.pamn.evolve.ui.tools.PokemonEsTranslator
 
 data class AttackerTypeInfo(
     val nombreEs: String,
@@ -71,6 +72,28 @@ val allTypesList = listOf(
     AttackerTypeInfo("Acero", "steel", Color(0xB7B7CE)),
     AttackerTypeInfo("Hada", "fairy", Color(0xD685AD))
 )
+
+fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
+    "planta", "grass" -> "grass"
+    "veneno", "poison" -> "poison"
+    "fuego", "fire" -> "fire"
+    "agua", "water" -> "water"
+    "volador", "flying" -> "flying"
+    "eléctrico", "electrico", "electric" -> "electric"
+    "lucha", "fighting" -> "fighting"
+    "acero", "steel" -> "steel"
+    "roca", "rock" -> "rock"
+    "siniestro", "dark" -> "dark"
+    "psíquico", "psiquico", "psychic" -> "psychic"
+    "hada", "fairy" -> "fairy"
+    "fantasma", "ghost" -> "ghost"
+    "normal" -> "normal"
+    "bicho", "bug" -> "bug"
+    "dragón", "dragon" -> "dragon"
+    "hielo", "ice" -> "ice"
+    "tierra", "ground" -> "ground"
+    else -> name.lowercase()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,14 +242,14 @@ fun EquiposScreen(
                         .heightIn(min = 48.dp)
                         .shadow(8.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5722)),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Text(
                         text = "Crear nuevo equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = Color.White
                     )
                 }
             }
@@ -560,14 +583,14 @@ fun EquipoDetalleView(
                                     }
 
                                     Text(
-                                        text = "Objeto: ${PokemonEsTranslator.traducirObjeto(poke.item)}",
+                                        text = "Objeto: ${poke.item ?: "Sin objeto"}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
                                     )
 
                                     Text(
-                                        text = "Habilidad: ${PokemonEsTranslator.traducirHabilidad(poke.habilidad)}",
+                                        text = "Habilidad: ${poke.habilidad}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
@@ -593,7 +616,7 @@ fun EquipoDetalleView(
                                                             .background(mov.colorTipo)
                                                     )
                                                     Text(
-                                                        text = PokemonEsTranslator.traducirMovimiento(mov.nombre),
+                                                        text = mov.nombre,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color.White,
@@ -610,10 +633,10 @@ fun EquipoDetalleView(
                                             .fillMaxWidth()
                                             .heightIn(min = 36.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
                                         contentPadding = PaddingValues(vertical = 4.dp)
                                     ) {
-                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
                             }
@@ -780,14 +803,32 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
         return
     }
 
-    val analysis = team.weaknessAnalysis
-    val matrix = analysis.matrix.map { item ->
-        val atkType = allTypesList.find { it.nombreEn == item.typeInfo.nombreEn } ?: allTypesList.first()
-        Triple(atkType, item.multipliers, item.weakCount)
+    val matrix = allTypesList.map { atkType ->
+        val multipliers = teamMembers.map { poke ->
+            val memberTypesEn = poke.tipos.map { mapSpanishTypeToEnglish(it.nombre) }
+            DamageCalculator.getTotalTypeEffectiveness(atkType.nombreEn, memberTypesEn)
+        }
+        val weakCount = multipliers.count { it >= 2.0 }
+        Triple(atkType, multipliers, weakCount)
     }
 
-    val topWeakText = analysis.topWeakText
-    val topSubtitle = analysis.topSubtitle
+    val maxWeakCount = matrix.maxOfOrNull { it.third } ?: 0
+    val topWeakItems = if (maxWeakCount >= 2) {
+        matrix.filter { it.third == maxWeakCount }
+    } else emptyList()
+
+    val topWeakText = if (topWeakItems.isNotEmpty()) {
+        val names = topWeakItems.joinToString(" y ") { it.first.nombreEs }
+        "$names · $maxWeakCount/${teamMembers.size} débiles"
+    } else {
+        "Equipo equilibrado sin debilidades críticas"
+    }
+
+    val topSubtitle = if (topWeakItems.isNotEmpty()) {
+        "Revisa estas amenazas antes de combatir."
+    } else {
+        "No hay debilidades acumuladas en tu equipo."
+    }
 
     Column(
         modifier = Modifier
@@ -1452,8 +1493,7 @@ fun ModalCrearEquipoSheet(
                         .shadow(4.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = Color(0xFFFF6B2B),
                         disabledContainerColor = Color(0xFFD4D4D8)
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp)
@@ -1462,7 +1502,7 @@ fun ModalCrearEquipoSheet(
                         text = "Guardar equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = Color.White
                     )
                 }
             } else {
@@ -1506,8 +1546,7 @@ fun ModalCrearEquipoSheet(
                         .shadow(4.dp, RoundedCornerShape(24.dp)),
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = Color(0xFFFF6B2B),
                         disabledContainerColor = Color(0xFFD4D4D8)
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp)
@@ -1516,7 +1555,7 @@ fun ModalCrearEquipoSheet(
                         text = "Importar y crear equipo",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = Color.White
                     )
                 }
             }

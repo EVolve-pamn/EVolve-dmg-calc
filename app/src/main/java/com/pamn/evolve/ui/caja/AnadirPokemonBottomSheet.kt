@@ -74,13 +74,13 @@ fun AnadirPokemonBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Añadir Pokémon",
+                        text = "Add Pokémon",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
                     )
                     Text(
-                        text = "Un nuevo compañero para tu caja.",
+                        text = "A new companion for your box.",
                         fontSize = 14.sp,
                         color = Color(0xFF71717A)
                     )
@@ -94,7 +94,7 @@ fun AnadirPokemonBottomSheet(
                 }
             }
 
-            // Pestañas claras superiores: "Buscar especie" / "Importar PokePaste"
+            // Pestañas claras superiores: "Search Species" / "Import PokePaste"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -113,7 +113,7 @@ fun AnadirPokemonBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Buscar especie",
+                        text = "Search Species",
                         fontSize = 13.sp,
                         fontWeight = if (activeTab == 0) FontWeight.Bold else FontWeight.Medium,
                         color = if (activeTab == 0) Color(0xFF18181B) else Color(0xFF71717A)
@@ -130,7 +130,7 @@ fun AnadirPokemonBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Importar PokePaste",
+                        text = "Import PokePaste",
                         fontSize = 13.sp,
                         fontWeight = if (activeTab == 1) FontWeight.Bold else FontWeight.Medium,
                         color = if (activeTab == 1) Color(0xFF18181B) else Color(0xFF71717A)
@@ -143,7 +143,7 @@ fun AnadirPokemonBottomSheet(
                 OutlinedTextField(
                     value = uiState.textoBusqueda,
                     onValueChange = { viewModel.onTextoBusquedaChanged(it) },
-                    placeholder = { Text("Buscar Pokémon...", color = Color(0xFFA1A1AA)) },
+                    placeholder = { Text("Search Pokémon...", color = Color(0xFFA1A1AA)) },
                     leadingIcon = { SearchIcon(modifier = Modifier.size(20.dp), tint = Color(0xFF71717A)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -162,7 +162,7 @@ fun AnadirPokemonBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Buscar por",
+                        text = "Search by",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF71717A)
@@ -173,10 +173,10 @@ fun AnadirPokemonBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val filtros = listOf(
-                            FiltroBusqueda.NOMBRE to "Nombre",
-                            FiltroBusqueda.TIPO to "Tipo",
-                            FiltroBusqueda.HABILIDAD to "Habilidad",
-                            FiltroBusqueda.MOVIMIENTO to "Movimiento"
+                            FiltroBusqueda.NOMBRE to "Name",
+                            FiltroBusqueda.TIPO to "Type",
+                            FiltroBusqueda.HABILIDAD to "Ability",
+                            FiltroBusqueda.MOVIMIENTO to "Move"
                         )
                         filtros.forEach { (filtro, label) ->
                             val isSelected = uiState.filtroSeleccionado == filtro
@@ -313,7 +313,7 @@ fun AnadirPokemonBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Pega a continuación el texto en formato PokePaste / Showdown:",
+                        text = "Paste the text in PokePaste / Showdown format below:",
                         fontSize = 13.sp,
                         color = Color(0xFF71717A)
                     )
@@ -351,7 +351,7 @@ fun AnadirPokemonBottomSheet(
                         )
                     ) {
                         Text(
-                            text = "Importar a la caja",
+                            text = "Import to Box",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary

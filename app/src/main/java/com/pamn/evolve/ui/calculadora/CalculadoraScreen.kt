@@ -64,14 +64,14 @@ fun CalculadoraScreen(
 
     val climaList = remember {
         listOf(
-            ClimaInfo("Ninguno", Color(0xFF71717A)),
-            ClimaInfo("Sol", Color(0xFFEE8130)),
-            ClimaInfo("Lluvia", Color(0xFF6390F0)),
-            ClimaInfo("Tormenta Arena", Color(0xFFE2BF65)),
-            ClimaInfo("Nieve", Color(0xFF96D9D6))
+            ClimaInfo("None", Color(0xFF71717A)),
+            ClimaInfo("Sun", Color(0xFFEE8130)),
+            ClimaInfo("Rain", Color(0xFF6390F0)),
+            ClimaInfo("Sandstorm", Color(0xFFE2BF65)),
+            ClimaInfo("Snow", Color(0xFF96D9D6))
         )
     }
-    val estados = listOf("Normal", "Quemado", "Paralizado", "Envenenado")
+    val estados = listOf("Normal", "Burn", "Paralyzed", "Poisoned")
 
     val atacante = uiState.atacante
     val defensor = uiState.defensor
@@ -92,7 +92,7 @@ fun CalculadoraScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Calculadora",
+                text = "Calculator",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF18181B)
@@ -132,7 +132,7 @@ fun CalculadoraScreen(
                             color = Color.White
                         )
                         Text(
-                            text = if (defensor != null) "Nv. ${defensor.nivel}" else "--",
+                            text = if (defensor != null) "Lv. ${defensor.nivel}" else "--",
                             fontSize = 13.sp,
                             color = Color(0xFFA1A1AA)
                         )
@@ -235,7 +235,7 @@ fun CalculadoraScreen(
                             color = Color.White
                         )
                         Text(
-                            text = if (atacante != null) "Nv. ${atacante.nivel}" else "--",
+                            text = if (atacante != null) "Lv. ${atacante.nivel}" else "--",
                             fontSize = 13.sp,
                             color = Color(0xFFA1A1AA)
                         )
@@ -265,7 +265,7 @@ fun CalculadoraScreen(
                     color = Color(0xFF18181B)
                 )
                 Text(
-                    text = damageResult?.percentRangeText ?: "0,0 % · Sin cálculo",
+                    text = damageResult?.percentRangeText ?: "0.0% · No calculation",
                     fontSize = 13.sp,
                     color = Color(0xFF71717A)
                 )
@@ -301,7 +301,7 @@ fun CalculadoraScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "Movimientos del atacante",
+                text = "Attacker’s Moves",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF18181B)
@@ -321,7 +321,7 @@ fun CalculadoraScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Sin movimientos disponibles para el atacante",
+                            text = "No moves available for the attacker",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A)
                         )
@@ -437,7 +437,7 @@ fun CalculadoraScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Condiciones del combate",
+                    text = "Combat Conditions",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
@@ -449,7 +449,7 @@ fun CalculadoraScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Golpe crítico", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF18181B))
+                    Text(text = "Critical Hit", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF18181B))
                     Switch(
                         checked = uiState.esGolpeCritico,
                         onCheckedChange = { viewModel.setGolpeCritico(it) },
@@ -464,7 +464,7 @@ fun CalculadoraScreen(
 
                 // 2. Clima en dos filas
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = "Clima", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    Text(text = "Weather", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     val row1 = climaList.take(3)
                     val row2 = climaList.drop(3)
 
@@ -529,7 +529,7 @@ fun CalculadoraScreen(
 
                 // 3. Estado del Atacante (dos filas)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = "Estado del Atacante", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    Text(text = "Attacker Status", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     val row1Est = estados.take(2)
                     val row2Est = estados.drop(2)
                     Row(
@@ -584,38 +584,38 @@ fun CalculadoraScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Modificaciones (Boosts)",
+                            text = "Stat Boosts",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF18181B)
                         )
                         TextButton(onClick = { viewModel.resetBoosts() }) {
-                            Text("Restablecer", fontSize = 12.sp, color = Color(0xFFFF6B2B), fontWeight = FontWeight.Bold)
+                            Text("Reset", fontSize = 12.sp, color = Color(0xFFFF6B2B), fontWeight = FontWeight.Bold)
                         }
                     }
 
                     StatStepperRow(
-                        label = "Ataque",
+                        label = "Attack",
                         value = uiState.boostAtkAtacante,
                         onValueChange = { viewModel.setBoostAtkAtacante(it) }
                     )
                     StatStepperRow(
-                        label = "Defensa",
+                        label = "Defense",
                         value = uiState.boostDefDefensor,
                         onValueChange = { viewModel.setBoostDefDefensor(it) }
                     )
                     StatStepperRow(
-                        label = "At. Esp.",
+                        label = "Sp. Atk.",
                         value = uiState.boostSpAAtacante,
                         onValueChange = { viewModel.setBoostSpAAtacante(it) }
                     )
                     StatStepperRow(
-                        label = "Def. Esp.",
+                        label = "Sp. Def.",
                         value = uiState.boostSpDDefensor,
                         onValueChange = { viewModel.setBoostSpDDefensor(it) }
                     )
                     StatStepperRow(
-                        label = "Velocidad",
+                        label = "Speed",
                         value = uiState.boostVelAtacante,
                         onValueChange = { viewModel.setBoostVelocidad(it) }
                     )
@@ -625,7 +625,7 @@ fun CalculadoraScreen(
 
                 // 5. Estado del Defensor (dos filas)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = "Estado del Defensor", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
+                    Text(text = "Defender Status", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF71717A))
                     val row1Est = estados.take(2)
                     val row2Est = estados.drop(2)
                     Row(
@@ -678,7 +678,7 @@ fun CalculadoraScreen(
     // Modal Bottom Sheet para Seleccionar Atacante
     if (uiState.isAtacanteSheetOpen) {
         PokemonSelectionSheet(
-            title = "Seleccionar Atacante desde la Caja",
+            title = "Select Attacker from Box",
             pokemonList = uiState.userBoxList,
             onSelect = { pokemon ->
                 viewModel.seleccionarAtacante(pokemon)
@@ -690,7 +690,7 @@ fun CalculadoraScreen(
     // Modal Bottom Sheet para Seleccionar Defensor
     if (uiState.isDefensorSheetOpen) {
         PokemonSelectionSheet(
-            title = "Seleccionar Defensor desde la Caja",
+            title = "Select Defender from Box",
             pokemonList = uiState.userBoxList,
             onSelect = { pokemon ->
                 viewModel.seleccionarDefensor(pokemon)
@@ -807,7 +807,7 @@ fun PokemonSelectionSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Buscar por nombre o apodo...", color = Color(0xFFA1A1AA)) },
+                placeholder = { Text("Search by name or nickname...", color = Color(0xFFA1A1AA)) },
                 leadingIcon = { SearchIcon(modifier = Modifier.size(20.dp), tint = Color(0xFF71717A)) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
@@ -836,7 +836,7 @@ fun PokemonSelectionSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No tienes Pokémon en tu caja. Añade Pokémon desde la sección 'Mi caja' para usarlos en la calculadora.",
+                        text = "You have no Pokémon in your box. Add Pokémon from 'My Box' to use them in the calculator.",
                         fontSize = 14.sp,
                         color = Color(0xFF71717A),
                         fontWeight = FontWeight.Medium,
@@ -851,7 +851,7 @@ fun PokemonSelectionSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No se encontraron Pokémon",
+                        text = "No Pokémon found",
                         fontSize = 14.sp,
                         color = Color(0xFF71717A),
                         fontWeight = FontWeight.Medium
@@ -927,7 +927,7 @@ fun PokemonSelectionSheet(
                                             color = Color(0xFF18181B)
                                         )
                                         Text(
-                                            text = "Nv. ${pokemon.nivel}",
+                                            text = "Lv. ${pokemon.nivel}",
                                             fontSize = 12.sp,
                                             color = Color(0xFF71717A)
                                         )

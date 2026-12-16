@@ -82,7 +82,7 @@ fun MiCajaScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Mi caja",
+                    text = "My Box",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
@@ -111,7 +111,7 @@ fun MiCajaScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "POKÉMON SELECCIONADO",
+                                text = "SELECTED POKÉMON",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFA1A1AA),
@@ -127,7 +127,7 @@ fun MiCajaScreen(
                                     modifier = Modifier.heightIn(min = 28.dp)
                                 ) {
                                     Text(
-                                        text = if (isPreviewExpanded) "Ocultar" else "Detalles",
+                                        text = if (isPreviewExpanded) "Hide" else "Details",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFFFF6B2B)
@@ -175,7 +175,7 @@ fun MiCajaScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Nv. ${selected.nivel} · ${selected.genero}",
+                                    text = "Lv. ${selected.nivel} · ${selected.genero}",
                                     fontSize = 13.sp,
                                     color = Color(0xFFA1A1AA)
                                 )
@@ -338,7 +338,7 @@ fun MiCajaScreen(
                                     onClick = {
                                         val text = PokePasteExporter.exportPokemon(selected)
                                         clipboardManager.setText(AnnotatedString(text))
-                                        Toast.makeText(context, "PokePaste copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "PokePaste copied to clipboard", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier
                                         .size(40.dp)
@@ -371,7 +371,7 @@ fun MiCajaScreen(
                                     EditIcon(modifier = Modifier.size(16.dp), tint = Color.White)
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Editar",
+                                        text = "Edit",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
@@ -385,20 +385,20 @@ fun MiCajaScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Cabecera sección inferior: "Tus Pokémon"
+            // Cabecera sección inferior: "Your Pokémon"
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Tus Pokémon",
+                    text = "Your Pokémon",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
                 )
                 Text(
-                    text = "${uiState.contador} Pokémon · Sin límite",
+                    text = "${uiState.contador} Pokémon · No limit",
                     fontSize = 13.sp,
                     color = Color(0xFF71717A)
                 )
@@ -462,7 +462,7 @@ fun MiCajaScreen(
                 PlusIcon(modifier = Modifier.size(20.dp), tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Añadir Pokémon",
+                    text = "Add Pokémon",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -476,7 +476,7 @@ fun MiCajaScreen(
                 onDismissRequest = { viewModel.setPokePasteModalOpen(false) },
                 title = {
                     Text(
-                        text = "Importar PokePaste / Showdown",
+                        text = "Import PokePaste / Showdown",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -487,7 +487,7 @@ fun MiCajaScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Pega a continuación tu equipo o Pokémon en formato PokePaste / Showdown:",
+                            text = "Paste your team or Pokémon in PokePaste / Showdown format below:",
                             fontSize = 13.sp,
                             color = Color(0xFF71717A)
                         )
@@ -516,12 +516,12 @@ fun MiCajaScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) {
-                        Text("Importar", fontWeight = FontWeight.Bold)
+                        Text("Import", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { viewModel.setPokePasteModalOpen(false) }) {
-                        Text("Cancelar", color = Color(0xFF71717A))
+                        Text("Cancel", color = Color(0xFF71717A))
                     }
                 }
             )
@@ -532,7 +532,7 @@ fun MiCajaScreen(
                 onDismissRequest = { viewModel.setPokePasteModalOpen(false) },
                 title = {
                     Text(
-                        text = "Resultado de importación",
+                        text = "Import Result",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -550,7 +550,7 @@ fun MiCajaScreen(
                         onClick = { viewModel.setPokePasteModalOpen(false) },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18181B))
                     ) {
-                        Text("Aceptar")
+                        Text("OK")
                     }
                 }
             )
@@ -560,8 +560,8 @@ fun MiCajaScreen(
             val idToDelete = pendingDeletePokemonId!!
             AlertDialog(
                 onDismissRequest = { pendingDeletePokemonId = null },
-                title = { Text("¿Eliminar Pokémon?", fontWeight = FontWeight.Bold) },
-                text = { Text("¿Seguro que quieres eliminar a este Pokémon de tu PC? Esta acción no se puede deshacer.") },
+                title = { Text("Delete Pokémon?", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to delete this Pokémon from your box? This action cannot be undone.") },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -570,12 +570,12 @@ fun MiCajaScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                     ) {
-                        Text("Eliminar", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingDeletePokemonId = null }) {
-                        Text("Cancelar", color = Color(0xFF71717A))
+                        Text("Cancel", color = Color(0xFF71717A))
                     }
                 }
             )

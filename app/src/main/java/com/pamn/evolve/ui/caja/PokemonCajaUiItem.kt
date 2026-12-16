@@ -72,24 +72,24 @@ data class CajaUiState(
 fun parsePokemonTipo(typeStr: String): PokemonTipo {
     val clean = typeStr.trim().lowercase()
     return when (clean) {
-        "grass", "planta" -> PokemonTipo("Planta", Color(0xFF7AC74C))
-        "poison", "veneno" -> PokemonTipo("Veneno", Color(0xFFA33EA1))
-        "fire", "fuego" -> PokemonTipo("Fuego", Color(0xFFEE8130))
-        "water", "agua" -> PokemonTipo("Agua", Color(0xFF6390F0))
-        "flying", "volador" -> PokemonTipo("Volador", Color(0xFFA98FF3))
-        "electric", "eléctrico", "electrico" -> PokemonTipo("Eléctrico", Color(0xFFF7D02C))
-        "fighting", "lucha" -> PokemonTipo("Lucha", Color(0xFFC22E28))
-        "steel", "acero" -> PokemonTipo("Acero", Color(0xFFB7B7CE))
-        "rock", "roca" -> PokemonTipo("Roca", Color(0xFFB6A136))
-        "dark", "siniestro" -> PokemonTipo("Siniestro", Color(0xFF705746))
-        "psychic", "psíquico", "psiquico" -> PokemonTipo("Psíquico", Color(0xFFF95587))
-        "fairy", "hada" -> PokemonTipo("Hada", Color(0xFFD685AD))
-        "ghost", "fantasma" -> PokemonTipo("Fantasma", Color(0xFF735797))
+        "grass", "planta" -> PokemonTipo("Grass", Color(0xFF7AC74C))
+        "poison", "veneno" -> PokemonTipo("Poison", Color(0xFFA33EA1))
+        "fire", "fuego" -> PokemonTipo("Fire", Color(0xFFEE8130))
+        "water", "agua" -> PokemonTipo("Water", Color(0xFF6390F0))
+        "flying", "volador" -> PokemonTipo("Flying", Color(0xFFA98FF3))
+        "electric", "eléctrico", "electrico" -> PokemonTipo("Electric", Color(0xFFF7D02C))
+        "fighting", "lucha" -> PokemonTipo("Fighting", Color(0xFFC22E28))
+        "steel", "acero" -> PokemonTipo("Steel", Color(0xFFB7B7CE))
+        "rock", "roca" -> PokemonTipo("Rock", Color(0xFFB6A136))
+        "dark", "siniestro" -> PokemonTipo("Dark", Color(0xFF705746))
+        "psychic", "psíquico", "psiquico" -> PokemonTipo("Psychic", Color(0xFFF95587))
+        "fairy", "hada" -> PokemonTipo("Fairy", Color(0xFFD685AD))
+        "ghost", "fantasma" -> PokemonTipo("Ghost", Color(0xFF735797))
         "normal" -> PokemonTipo("Normal", Color(0xFFA8A878))
-        "bug", "bicho" -> PokemonTipo("Bicho", Color(0xFFA6B91A))
-        "dragon", "dragón" -> PokemonTipo("Dragón", Color(0xFF6F35FC))
-        "ice", "hielo" -> PokemonTipo("Hielo", Color(0xFF96D9D6))
-        "ground", "tierra" -> PokemonTipo("Tierra", Color(0xFFE2BF65))
+        "bug", "bicho" -> PokemonTipo("Bug", Color(0xFFA6B91A))
+        "dragon", "dragón" -> PokemonTipo("Dragon", Color(0xFF6F35FC))
+        "ice", "hielo" -> PokemonTipo("Ice", Color(0xFF96D9D6))
+        "ground", "tierra" -> PokemonTipo("Ground", Color(0xFFE2BF65))
         else -> PokemonTipo(typeStr.replaceFirstChar { it.uppercase() }, Color(0xFFA8A878))
     }
 }
@@ -105,9 +105,9 @@ fun formatStatsNote(ivs: Stats, evs: Stats): String {
 }
 
 fun Gender.toGenderString(): String = when (this) {
-    Gender.Male -> "Macho"
-    Gender.Female -> "Hembra"
-    Gender.NoGender -> "Sin género"
+    Gender.Male -> "Male"
+    Gender.Female -> "Female"
+    Gender.NoGender -> "Genderless"
 }
 
 fun PokemonSpecies.toPokemonCajaUiItem(
@@ -119,8 +119,8 @@ fun PokemonSpecies.toPokemonCajaUiItem(
     val sprite = this.boxSpriteUri ?: this.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png"
     val frontSprite = this.battleFrontSpriteUri ?: this.battleFrontSpritePath ?: sprite
     val defaultAbility = this.abilities.firstOrNull() ?: ""
-    val defaultNature = natures.firstOrNull()?.name ?: "Rara"
-    val defaultGenderStr = if ("Male" in this.possibleGenders) "Macho" else if ("Female" in this.possibleGenders) "Hembra" else "Sin género"
+    val defaultNature = natures.firstOrNull()?.name ?: "Quirky"
+    val defaultGenderStr = if ("Male" in this.possibleGenders) "Male" else if ("Female" in this.possibleGenders) "Female" else "Genderless"
 
     return PokemonCajaUiItem(
         id = this.id,
@@ -154,7 +154,7 @@ fun PokemonEntity.toPokemonCajaUiItem(
     val sprite = species?.boxSpriteUri ?: species?.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/$speciesId.png"
     val frontSprite = species?.battleFrontSpriteUri ?: species?.battleFrontSpritePath ?: sprite
     val abilityName = abilitiesList.find { it.id == abilityId }?.name ?: species?.abilities?.firstOrNull() ?: "Desconocida"
-    val natureName = naturesList.find { it.id == natureId }?.name ?: "Rara"
+    val natureName = naturesList.find { it.id == natureId }?.name ?: "Quirky"
     val itemName = itemsList.find { it.id == itemId }?.name
 
     val resolvedMoves = moveIds.mapNotNull { id ->

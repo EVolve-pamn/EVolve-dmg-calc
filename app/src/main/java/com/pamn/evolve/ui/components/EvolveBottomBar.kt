@@ -26,7 +26,7 @@ fun EvolveBottomBar(
         containerColor = Color(0xFFF5F5F7),
         tonalElevation = 0.dp
     ) {
-        val items = listOf("Caja", "Equipos", "Calculadora")
+        val items = listOf("Box", "Teams", "Calculator")
 
         items.forEachIndexed { index, item ->
             val isSelected = selectedTab == index

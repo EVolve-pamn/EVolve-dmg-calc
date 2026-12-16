@@ -216,7 +216,7 @@ fun CatalogLoadingScreen(
                     color = Color(0xFFFF6B2B)
                 )
 
-                val subtitleText = if (total > 0) "Descargando archivos del catálogo..." else "Verificando datos locales..."
+                val subtitleText = if (total > 0) "Downloading catalog data..." else "Checking local data..."
                 Text(
                     text = subtitleText,
                     fontSize = 15.sp,
@@ -245,7 +245,7 @@ fun CatalogLoadingScreen(
                     )
 
                     Text(
-                        text = "Mantén la aplicación abierta mientras se preparan los datos iniciales.",
+                        text = "Keep the app open while the initial data is being prepared.",
                         fontSize = 12.sp,
                         color = Color(0xFF71717A),
                         textAlign = TextAlign.Center
@@ -265,7 +265,7 @@ fun CatalogLoadingScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B))
                     ) {
                         Text(
-                            text = "Reintentar descarga",
+                            text = "Retry Download",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
