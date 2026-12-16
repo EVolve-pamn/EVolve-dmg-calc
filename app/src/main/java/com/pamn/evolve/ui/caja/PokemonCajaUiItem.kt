@@ -34,6 +34,7 @@ data class PokemonCajaUiItem(
     val notaStat: String,
     val spriteUrl: String,
     val battleFrontSpriteUrl: String = spriteUrl,
+    val battleBackSpriteUrl: String = battleFrontSpriteUrl,
     val item: String? = null,
     val apodo: String = nombre,
     val movimientos: List<MovimientoUi> = emptyList(),
@@ -43,7 +44,8 @@ data class PokemonCajaUiItem(
     val itemId: Int? = null,
     val ivs: Stats = Stats(31, 31, 31, 31, 31, 31),
     val evs: Stats = Stats(0, 0, 0, 0, 0, 0),
-    val moveIds: List<Int> = emptyList()
+    val moveIds: List<Int> = emptyList(),
+    val showdownIconIndex: Int = speciesId,
 )
 
 enum class FiltroBusqueda {
@@ -116,8 +118,9 @@ fun PokemonSpecies.toPokemonCajaUiItem(
     items: List<HeldItemEntry> = emptyList(),
     moves: List<MoveEntry> = emptyList()
 ): PokemonCajaUiItem {
-    val sprite = this.boxSpriteUri ?: this.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png"
+    val sprite = ""
     val frontSprite = this.battleFrontSpriteUri ?: this.battleFrontSpritePath ?: sprite
+    val backSprite = this.battleBackSpriteUri ?: this.battleBackSpritePath ?: frontSprite
     val defaultAbility = this.abilities.firstOrNull() ?: ""
     val defaultNature = natures.firstOrNull()?.name ?: "Quirky"
     val defaultGenderStr = if ("Male" in this.possibleGenders) "Male" else if ("Female" in this.possibleGenders) "Female" else "Genderless"
@@ -136,8 +139,10 @@ fun PokemonSpecies.toPokemonCajaUiItem(
         notaStat = "31 IVs",
         spriteUrl = sprite,
         battleFrontSpriteUrl = frontSprite,
+        battleBackSpriteUrl = backSprite,
         item = null,
-        movimientos = emptyList()
+        movimientos = emptyList(),
+        showdownIconIndex = this.id
     )
 }
 
@@ -151,8 +156,9 @@ fun PokemonEntity.toPokemonCajaUiItem(
 ): PokemonCajaUiItem {
     val species = speciesList.find { it.id == speciesId }
     val speciesName = species?.name?.replaceFirstChar { it.uppercase() } ?: "Pokémon #$speciesId"
-    val sprite = species?.boxSpriteUri ?: species?.boxSpritePath ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/$speciesId.png"
+    val sprite = ""
     val frontSprite = species?.battleFrontSpriteUri ?: species?.battleFrontSpritePath ?: sprite
+    val backSprite = species?.battleBackSpriteUri ?: species?.battleBackSpritePath ?: frontSprite
     val abilityName = abilitiesList.find { it.id == abilityId }?.name ?: species?.abilities?.firstOrNull() ?: "Desconocida"
     val natureName = naturesList.find { it.id == natureId }?.name ?: "Quirky"
     val itemName = itemsList.find { it.id == itemId }?.name
@@ -184,6 +190,7 @@ fun PokemonEntity.toPokemonCajaUiItem(
         notaStat = formatStatsNote(ivs, evs),
         spriteUrl = sprite,
         battleFrontSpriteUrl = frontSprite,
+        battleBackSpriteUrl = backSprite,
         item = itemName,
         movimientos = resolvedMoves,
         abilityId = abilityId,
@@ -191,7 +198,8 @@ fun PokemonEntity.toPokemonCajaUiItem(
         itemId = itemId,
         ivs = ivs,
         evs = evs,
-        moveIds = moveIds
+        moveIds = moveIds,
+        showdownIconIndex = speciesId
     )
 }
 

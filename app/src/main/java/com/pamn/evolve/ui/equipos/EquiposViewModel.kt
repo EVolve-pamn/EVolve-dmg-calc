@@ -173,7 +173,7 @@ class EquiposViewModel(
                         teamEntity = twp.team,
                         indexFormatted = String.format(java.util.Locale.US, "%02d", index + 1),
                         nombre = twp.team.name,
-                        modalidad = "Individual",
+                        modalidad = "Single",
                         totalPokemonStr = "${teamPokeUiList.size}/6",
                         isActive = index == _uiState.value.selectedIndex,
                         pokemonList = teamPokeUiList,
@@ -268,10 +268,10 @@ class EquiposViewModel(
     private fun initSampleData() {
         val sampleEquipos = listOf(
             EquipoConPokemonUi(
-                teamEntity = TeamEntity(id = 1, name = "Teselia competitivo"),
+                teamEntity = TeamEntity(id = 1, name = "Competitive Unova"),
                 indexFormatted = "01",
-                nombre = "Teselia competitivo",
-                modalidad = "Individual",
+                nombre = "Competitive Unova",
+                modalidad = "Single",
                 totalPokemonStr = "6/6",
                 isActive = true,
                 pokemonList = emptyList()
@@ -302,7 +302,7 @@ class EquiposViewModel(
             try {
                 val nextIndex = _uiState.value.equiposList.size + 1
                 val finalName = if (nombre.isBlank()) {
-                    "Equipo de Combate $nextIndex"
+                    "Battle Team $nextIndex"
                 } else {
                     nombre.trim()
                 }
@@ -368,7 +368,7 @@ class EquiposViewModel(
                 if (savedPokeIds.isNotEmpty()) {
                     val nextIndex = _uiState.value.equiposList.size + 1
                     val finalName = if (nombre.isBlank()) {
-                        "Equipo de Combate $nextIndex"
+                        "Battle Team $nextIndex"
                     } else {
                         nombre.trim()
                     }

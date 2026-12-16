@@ -336,10 +336,10 @@ object DamageCalculator {
                 maxPercent = 0.0,
                 stabMultiplier = stabMult,
                 typeEffectiveness = typeEff,
-                koBadgeTitle = "0 PS",
+                koBadgeTitle = "0 HP",
                 koBadgeSubtitle = statusLabel,
-                damageRangeText = "0 PS",
-                percentRangeText = "0,0 % · $statusLabel"
+                damageRangeText = "0 HP",
+                percentRangeText = "0.0% · $statusLabel"
             )
         }
 
@@ -537,7 +537,7 @@ object DamageCalculator {
             else -> "4HKO+" to "Not very effective"
         }
 
-        fun formatPct(v: Double): String = String.format("%.1f", v).replace('.', ',')
+        fun formatPct(v: Double): String = String.format("%.1f", v).replace(',', '.')
 
         return DamageResult(
             minDamage = minRollDamage,
@@ -548,7 +548,7 @@ object DamageCalculator {
             typeEffectiveness = typeEff,
             koBadgeTitle = koTitle,
             koBadgeSubtitle = koSubtitle,
-            damageRangeText = "$minRollDamage–$maxRollDamage PS",
+            damageRangeText = "$minRollDamage–$maxRollDamage HP",
             percentRangeText = "${formatPct(minPct)}–${formatPct(maxPct)} % · low–high roll"
         )
     }
@@ -576,23 +576,23 @@ data class TeamWeaknessAnalysis(
 fun DamageCalculator.calculateTeamWeaknesses(teamMemberTypes: List<List<String>>): TeamWeaknessAnalysis {
     val domainTypesList = listOf(
         DomainTypeInfo("Normal", "normal"),
-        DomainTypeInfo("Fuego", "fire"),
-        DomainTypeInfo("Agua", "water"),
-        DomainTypeInfo("Planta", "grass"),
-        DomainTypeInfo("Eléctrico", "electric"),
-        DomainTypeInfo("Hielo", "ice"),
-        DomainTypeInfo("Lucha", "fighting"),
-        DomainTypeInfo("Veneno", "poison"),
-        DomainTypeInfo("Tierra", "ground"),
-        DomainTypeInfo("Volador", "flying"),
-        DomainTypeInfo("Psíquico", "psychic"),
-        DomainTypeInfo("Bicho", "bug"),
-        DomainTypeInfo("Roca", "rock"),
-        DomainTypeInfo("Fantasma", "ghost"),
-        DomainTypeInfo("Dragón", "dragon"),
-        DomainTypeInfo("Siniestro", "dark"),
-        DomainTypeInfo("Acero", "steel"),
-        DomainTypeInfo("Hada", "fairy")
+        DomainTypeInfo("Fire", "fire"),
+        DomainTypeInfo("Water", "water"),
+        DomainTypeInfo("Grass", "grass"),
+        DomainTypeInfo("Electric", "electric"),
+        DomainTypeInfo("Ice", "ice"),
+        DomainTypeInfo("Fighting", "fighting"),
+        DomainTypeInfo("Poison", "poison"),
+        DomainTypeInfo("Ground", "ground"),
+        DomainTypeInfo("Flying", "flying"),
+        DomainTypeInfo("Psychic", "psychic"),
+        DomainTypeInfo("Bug", "bug"),
+        DomainTypeInfo("Rock", "rock"),
+        DomainTypeInfo("Ghost", "ghost"),
+        DomainTypeInfo("Dragon", "dragon"),
+        DomainTypeInfo("Dark", "dark"),
+        DomainTypeInfo("Steel", "steel"),
+        DomainTypeInfo("Fairy", "fairy")
     )
 
     val matrix = domainTypesList.map { atkType ->
@@ -610,16 +610,16 @@ fun DamageCalculator.calculateTeamWeaknesses(teamMemberTypes: List<List<String>>
     } else emptyList()
 
     val topWeakText = if (topWeakItems.isNotEmpty()) {
-        val names = topWeakItems.joinToString(" y ") { it.typeInfo.nombreEs }
-        "$names · $maxWeakCount/${teamMemberTypes.size} débiles"
+        val names = topWeakItems.joinToString(", ") { it.typeInfo.nombreEs }
+        "$names · $maxWeakCount/${teamMemberTypes.size} weak"
     } else {
-        "Equipo equilibrado sin debilidades críticas"
+        "Balanced team with no critical weaknesses"
     }
 
     val topSubtitle = if (topWeakItems.isNotEmpty()) {
-        "Revisa estas amenazas antes de combatir."
+        "Review these threats before battle."
     } else {
-        "No hay debilidades acumuladas en tu equipo."
+        "Your team has no shared weaknesses."
     }
 
     return TeamWeaknessAnalysis(matrix, maxWeakCount, topWeakItems, topWeakText, topSubtitle)

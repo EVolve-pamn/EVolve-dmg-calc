@@ -31,6 +31,7 @@ import coil3.compose.AsyncImage
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.ShowdownPokemonIcon
 import com.pamn.evolve.ui.theme.EVolveTheme
 import com.pamn.evolve.ui.tools.PokemonEsTranslator
 
@@ -155,6 +156,8 @@ fun CalculadoraScreen(
                                 contentDescription = defensor?.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
+                        } else if (defensor != null) {
+                            ShowdownPokemonIcon(defensor.showdownIconIndex, defensor.nombre, Modifier.size(96.dp))
                         } else {
                             Box(
                                 modifier = Modifier
@@ -203,13 +206,18 @@ fun CalculadoraScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(100.dp)
                     ) {
-                        val spriteAtacante = atacante?.battleFrontSpriteUrl?.ifBlank { null } ?: atacante?.spriteUrl ?: ""
+                        val spriteAtacante = atacante?.battleBackSpriteUrl?.ifBlank { null }
+                            ?: atacante?.battleFrontSpriteUrl?.ifBlank { null }
+                            ?: atacante?.spriteUrl
+                            ?: ""
                         if (spriteAtacante.isNotBlank()) {
                             AsyncImage(
                                 model = spriteAtacante,
                                 contentDescription = atacante?.nombre,
                                 modifier = Modifier.size(96.dp)
                             )
+                        } else if (atacante != null) {
+                            ShowdownPokemonIcon(atacante.showdownIconIndex, atacante.nombre, Modifier.size(96.dp))
                         } else {
                             Box(
                                 modifier = Modifier
@@ -259,7 +267,7 @@ fun CalculadoraScreen(
         ) {
             Column {
                 Text(
-                    text = damageResult?.damageRangeText ?: "0 PS",
+                    text = damageResult?.damageRangeText ?: "0 HP",
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
@@ -900,15 +908,7 @@ fun PokemonSelectionSheet(
                                             modifier = Modifier.size(44.dp)
                                         )
                                     } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(0xFFD4D4D8)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("?", color = Color.DarkGray, fontWeight = FontWeight.Bold)
-                                        }
+                                        ShowdownPokemonIcon(pokemon.showdownIconIndex, pokemon.nombre, Modifier.size(44.dp))
                                     }
                                 }
 

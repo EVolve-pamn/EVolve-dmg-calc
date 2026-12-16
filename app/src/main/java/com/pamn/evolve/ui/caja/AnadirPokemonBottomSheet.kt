@@ -241,11 +241,7 @@ fun AnadirPokemonBottomSheet(
                                         .background(Color(0xFFF0F0F2)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    AsyncImage(
-                                        model = especie.spriteUrl,
-                                        contentDescription = especie.nombre,
-                                        modifier = Modifier.size(44.dp)
-                                    )
+                                    ShowdownPokemonIcon(especie.showdownIconIndex, especie.nombre, Modifier.size(44.dp))
                                 }
 
                                 Column(

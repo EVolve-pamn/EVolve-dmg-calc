@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.caja
+package com.pamn.evolve.ui.edit
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -43,7 +43,11 @@ import com.pamn.evolve.data.model.Gender
 import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.tools.DamageCalculator
+import com.pamn.evolve.ui.tools.PokePasteExporter
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.MovimientoUi
+import com.pamn.evolve.ui.caja.parsePokemonTipo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +103,7 @@ fun EditarPokemonScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Editar Pokémon",
+                        text = "Edit Pokémon",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -118,7 +122,7 @@ fun EditarPokemonScreen(
                         onClick = {
                             val text = PokePasteExporter.exportPokemon(pokemon)
                             clipboardManager.setText(AnnotatedString(text))
-                            Toast.makeText(context, "PokePaste copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "PokePaste copied to clipboard", Toast.LENGTH_SHORT).show()
                         }
                     ) {
                         CopyIcon(modifier = Modifier.size(20.dp), tint = Color(0xFF18181B))
@@ -155,11 +159,19 @@ fun EditarPokemonScreen(
                             .background(Color(0xFF27272A)),
                         contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            model = pokemon.spriteUrl,
-                            contentDescription = pokemon.nombre,
-                            modifier = Modifier.size(72.dp)
-                        )
+                        if (pokemon.battleFrontSpriteUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = pokemon.battleFrontSpriteUrl,
+                                contentDescription = pokemon.nombre,
+                                modifier = Modifier.size(72.dp)
+                            )
+                        } else {
+                            com.pamn.evolve.ui.caja.ShowdownPokemonIcon(
+                                pokemon.showdownIconIndex,
+                                pokemon.nombre,
+                                Modifier.size(72.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(16.dp))
@@ -169,7 +181,7 @@ fun EditarPokemonScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "${pokemon.numeroPokedex} · NIVEL ${uiState.levelInt}",
+                            text = "${pokemon.numeroPokedex} · LEVEL ${uiState.levelInt}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFA1A1AA)
@@ -219,7 +231,7 @@ fun EditarPokemonScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Información básica",
+                        text = "Basic Information",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -228,7 +240,7 @@ fun EditarPokemonScreen(
                     OutlinedTextField(
                         value = uiState.apodo,
                         onValueChange = { viewModel.actualizarMote(it) },
-                        label = { Text("Apodo") },
+                        label = { Text("Nickname") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
@@ -242,7 +254,7 @@ fun EditarPokemonScreen(
                         OutlinedTextField(
                             value = uiState.nivelStr,
                             onValueChange = { viewModel.actualizarNivelStr(it) },
-                            label = { Text("Nivel (1-100)") },
+                            label = { Text("Level (1–100)") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -254,21 +266,21 @@ fun EditarPokemonScreen(
                     val possibleGenders = uiState.species?.possibleGenders ?: listOf("Male", "Female")
                     val availableGenderChips = mutableListOf<Pair<String, String>>()
                     if (possibleGenders.any { it.equals("Male", ignoreCase = true) || it.equals("Macho", ignoreCase = true) }) {
-                        availableGenderChips.add("Macho" to "Macho")
+                        availableGenderChips.add("Male" to "Male")
                     }
                     if (possibleGenders.any { it.equals("Female", ignoreCase = true) || it.equals("Hembra", ignoreCase = true) }) {
-                        availableGenderChips.add("Hembra" to "Hembra")
+                        availableGenderChips.add("Female" to "Female")
                     }
                     if (possibleGenders.any { it.equals("Genderless", ignoreCase = true) || it.equals("NoGender", ignoreCase = true) || it.equals("Sin género", ignoreCase = true) }) {
-                        availableGenderChips.add("Sin género" to "Sin género")
+                        availableGenderChips.add("Genderless" to "Genderless")
                     }
                     if (availableGenderChips.isEmpty()) {
-                        availableGenderChips.add("Macho" to "Macho")
+                        availableGenderChips.add("Male" to "Male")
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Género",
+                            text = "Gender",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF71717A)
@@ -313,7 +325,7 @@ fun EditarPokemonScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Movimientos equipados",
+                            text = "Equipped Moves",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF18181B)
@@ -370,13 +382,13 @@ fun EditarPokemonScreen(
                                             )
                                         }
                                         Text(
-                                            text = "${moveEntry.type.uppercase()} · Pot. ${moveEntry.power ?: 0}",
+                                            text = "${moveEntry.type.uppercase()} · Power ${moveEntry.power ?: 0}",
                                             fontSize = 12.sp,
                                             color = Color(0xFF71717A)
                                         )
                                     } else {
                                         Text(
-                                            text = "+ Cambiar ataque Slot ${slotIndex + 1}",
+                                            text = "+ Change Move Slot ${slotIndex + 1}",
                                             fontSize = 13.sp,
                                             color = Color(0xFF71717A),
                                             fontWeight = FontWeight.Medium
@@ -420,7 +432,7 @@ fun EditarPokemonScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Datos competitivos",
+                            text = "Competitive Data",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF18181B)
@@ -432,7 +444,7 @@ fun EditarPokemonScreen(
                                 value = uiState.habilidad,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Habilidad") },
+                                label = { Text("Ability") },
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -475,7 +487,7 @@ fun EditarPokemonScreen(
                                 return if (inc != null && dec != null && inc != dec) {
                                     "${nature.name} (+$inc, -$dec)"
                                 } else {
-                                    "${nature.name} (Neutra)"
+                                    "${nature.name} (Neutral)"
                                 }
                             }
 
@@ -485,7 +497,7 @@ fun EditarPokemonScreen(
                                 value = currentNatureDisplay,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Naturaleza") },
+                                label = { Text("Nature") },
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -508,11 +520,11 @@ fun EditarPokemonScreen(
                                 onDismissRequest = { viewModel.setNatureDropdownExpanded(false) }
                             ) {
                                 val naturesListToDisplay = if (uiState.catalogNatures.isNotEmpty()) uiState.catalogNatures else listOf(
-                                    NatureEntry(1, "Firme", "attack", "special-attack"),
-                                    NatureEntry(2, "Modesta", "special-attack", "attack"),
-                                    NatureEntry(3, "Alegre", "speed", "special-attack"),
-                                    NatureEntry(4, "Miedosa", "speed", "attack"),
-                                    NatureEntry(5, "Rara", null, null)
+                                    NatureEntry(1, "Adamant", "attack", "special-attack"),
+                                    NatureEntry(2, "Modest", "special-attack", "attack"),
+                                    NatureEntry(3, "Jolly", "speed", "special-attack"),
+                                    NatureEntry(4, "Timid", "speed", "attack"),
+                                    NatureEntry(5, "Quirky", null, null)
                                 )
                                 naturesListToDisplay.forEach { nat ->
                                     DropdownMenuItem(
@@ -529,10 +541,10 @@ fun EditarPokemonScreen(
                         // 3. Mini-desplegable Objeto equipado
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = uiState.objeto ?: "Sin objeto",
+                                value = uiState.objeto ?: "No Item",
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Objeto equipado") },
+                                label = { Text("Held Item") },
                                 trailingIcon = { Text("v", fontWeight = FontWeight.Bold, color = Color(0xFF71717A)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -555,7 +567,7 @@ fun EditarPokemonScreen(
                                 onDismissRequest = { viewModel.setItemDropdownExpanded(false) }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Sin objeto") },
+                                    text = { Text("No Item") },
                                     onClick = {
                                         viewModel.actualizarObjeto(null)
                                         viewModel.setItemDropdownExpanded(false)
@@ -599,7 +611,7 @@ fun EditarPokemonScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Estadísticas reales (EVs)",
+                            text = "EV Spread",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF18181B)
@@ -622,12 +634,12 @@ fun EditarPokemonScreen(
                         trackColor = Color(0xFFF0F0F2)
                     )
 
-                    EvStatRow(label = "PS", statValue = calculatedStats.hp, currentEv = uiState.evs.hp, onEvChange = { viewModel.actualizarEv("hp", it) })
-                    EvStatRow(label = "Ataque", statValue = calculatedStats.atk, currentEv = uiState.evs.atk, onEvChange = { viewModel.actualizarEv("atk", it) })
-                    EvStatRow(label = "Defensa", statValue = calculatedStats.def, currentEv = uiState.evs.def, onEvChange = { viewModel.actualizarEv("def", it) })
-                    EvStatRow(label = "Atq. Esp", statValue = calculatedStats.spa, currentEv = uiState.evs.spa, onEvChange = { viewModel.actualizarEv("spa", it) })
-                    EvStatRow(label = "Def. Esp", statValue = calculatedStats.spd, currentEv = uiState.evs.spd, onEvChange = { viewModel.actualizarEv("spd", it) })
-                    EvStatRow(label = "Velocidad", statValue = calculatedStats.spe, currentEv = uiState.evs.spe, onEvChange = { viewModel.actualizarEv("spe", it) })
+                    EvStatRow(label = "HP", statValue = calculatedStats.hp, currentEv = uiState.evs.hp, onEvChange = { viewModel.actualizarEv("hp", it) })
+                    EvStatRow(label = "Attack", statValue = calculatedStats.atk, currentEv = uiState.evs.atk, onEvChange = { viewModel.actualizarEv("atk", it) })
+                    EvStatRow(label = "Defense", statValue = calculatedStats.def, currentEv = uiState.evs.def, onEvChange = { viewModel.actualizarEv("def", it) })
+                    EvStatRow(label = "Sp. Atk.", statValue = calculatedStats.spa, currentEv = uiState.evs.spa, onEvChange = { viewModel.actualizarEv("spa", it) })
+                    EvStatRow(label = "Sp. Def.", statValue = calculatedStats.spd, currentEv = uiState.evs.spd, onEvChange = { viewModel.actualizarEv("spd", it) })
+                    EvStatRow(label = "Speed", statValue = calculatedStats.spe, currentEv = uiState.evs.spe, onEvChange = { viewModel.actualizarEv("spe", it) })
                 }
             }
 
@@ -649,7 +661,7 @@ fun EditarPokemonScreen(
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
                 Text(
-                    text = "Guardar cambios",
+                    text = "Save Changes",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -696,7 +708,7 @@ fun EditarPokemonScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Seleccionar Movimiento (Slot ${slotIndex + 1})",
+                        text = "Select Move (Slot ${slotIndex + 1})",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -706,7 +718,7 @@ fun EditarPokemonScreen(
                 OutlinedTextField(
                     value = uiState.moveSearchQuery,
                     onValueChange = { viewModel.setMoveSearchQuery(it) },
-                    placeholder = { Text("Buscar movimiento...") },
+                    placeholder = { Text("Search moves...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp)
@@ -720,7 +732,7 @@ fun EditarPokemonScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No se encontraron movimientos disponibles para esta especie.",
+                            text = "No moves were found for this species.",
                             color = Color(0xFF71717A)
                         )
                     }
@@ -771,7 +783,7 @@ fun EditarPokemonScreen(
                                     }
 
                                     Text(
-                                        text = "${moveEntry.type.uppercase()} · ${if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Físico" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Especial" else "Estado"} · Pot. ${moveEntry.power ?: 0}",
+                                        text = "${moveEntry.type.uppercase()} · ${if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Physical" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Special" else "Status"} · Power ${moveEntry.power ?: 0}",
                                         fontSize = 12.sp,
                                         color = Color(0xFF71717A)
                                     )
@@ -935,7 +947,7 @@ fun CloseXMarkIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecifie
 }
 
 fun formatStatShort(statKey: String?): String? = when (statKey?.lowercase()) {
-    "hp", "ps" -> "PS"
+    "hp", "ps" -> "HP"
     "attack", "atq", "atk" -> "Atq"
     "defense", "def" -> "Def"
     "special-attack", "spa", "spatk" -> "SpA"

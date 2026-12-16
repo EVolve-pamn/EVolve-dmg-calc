@@ -35,15 +35,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.caja.BackArrowIcon
-import com.pamn.evolve.ui.caja.CloseXMarkIcon
-import com.pamn.evolve.ui.caja.CopyIcon
+import com.pamn.evolve.ui.edit.BackArrowIcon
+import com.pamn.evolve.ui.edit.CloseXMarkIcon
+import com.pamn.evolve.ui.edit.CopyIcon
 import com.pamn.evolve.ui.caja.DraggedPokemonOverlay
-import com.pamn.evolve.ui.caja.PokePasteExporter
+import com.pamn.evolve.ui.tools.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.ReorderDragController
+import com.pamn.evolve.ui.caja.ShowdownPokemonIcon
 import com.pamn.evolve.ui.caja.parsePokemonTipo
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
 
 data class AttackerTypeInfo(
@@ -54,23 +55,23 @@ data class AttackerTypeInfo(
 
 val allTypesList = listOf(
     AttackerTypeInfo("Normal", "normal", Color(0xFFA8A878)),
-    AttackerTypeInfo("Fuego", "fire", Color(0xFFEE8130)),
-    AttackerTypeInfo("Agua", "water", Color(0xFF6390F0)),
-    AttackerTypeInfo("Planta", "grass", Color(0xFF7AC74C)),
-    AttackerTypeInfo("Eléctrico", "electric", Color(0xFFF7D02C)),
-    AttackerTypeInfo("Hielo", "ice", Color(0xFF96D9D6)),
-    AttackerTypeInfo("Lucha", "fighting", Color(0xFFC22E28)),
-    AttackerTypeInfo("Veneno", "poison", Color(0xFFA33EA1)),
-    AttackerTypeInfo("Tierra", "ground", Color(0xFFE2BF65)),
-    AttackerTypeInfo("Volador", "flying", Color(0xFFA98FF3)),
-    AttackerTypeInfo("Psíquico", "psychic", Color(0xFFF95587)),
-    AttackerTypeInfo("Bicho", "bug", Color(0xFFA6B91A)),
-    AttackerTypeInfo("Roca", "rock", Color(0xFFB6A136)),
-    AttackerTypeInfo("Fantasma", "ghost", Color(0xFF735797)),
-    AttackerTypeInfo("Dragón", "dragon", Color(0xFF6F35FC)),
-    AttackerTypeInfo("Siniestro", "dark", Color(0xFF705746)),
-    AttackerTypeInfo("Acero", "steel", Color(0xB7B7CE)),
-    AttackerTypeInfo("Hada", "fairy", Color(0xD685AD))
+    AttackerTypeInfo("Fire", "fire", Color(0xFFEE8130)),
+    AttackerTypeInfo("Water", "water", Color(0xFF6390F0)),
+    AttackerTypeInfo("Grass", "grass", Color(0xFF7AC74C)),
+    AttackerTypeInfo("Electric", "electric", Color(0xFFF7D02C)),
+    AttackerTypeInfo("Ice", "ice", Color(0xFF96D9D6)),
+    AttackerTypeInfo("Fighting", "fighting", Color(0xFFC22E28)),
+    AttackerTypeInfo("Poison", "poison", Color(0xFFA33EA1)),
+    AttackerTypeInfo("Ground", "ground", Color(0xFFE2BF65)),
+    AttackerTypeInfo("Flying", "flying", Color(0xFFA98FF3)),
+    AttackerTypeInfo("Psychic", "psychic", Color(0xFFF95587)),
+    AttackerTypeInfo("Bug", "bug", Color(0xFFA6B91A)),
+    AttackerTypeInfo("Rock", "rock", Color(0xFFB6A136)),
+    AttackerTypeInfo("Ghost", "ghost", Color(0xFF735797)),
+    AttackerTypeInfo("Dragon", "dragon", Color(0xFF6F35FC)),
+    AttackerTypeInfo("Dark", "dark", Color(0xFF705746)),
+    AttackerTypeInfo("Steel", "steel", Color(0xB7B7CE)),
+    AttackerTypeInfo("Fairy", "fairy", Color(0xD685AD))
 )
 
 fun mapSpanishTypeToEnglish(name: String): String = when (name.trim().lowercase()) {
@@ -167,7 +168,7 @@ fun EquiposScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Equipos guardados",
+                        text = "Saved Teams",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -175,7 +176,7 @@ fun EquiposScreen(
                 }
 
                 Text(
-                    text = "Selecciona un equipo para ver sus detalles.",
+                    text = "Select a team to view its details.",
                     fontSize = 14.sp,
                     color = Color(0xFF71717A)
                 )
@@ -202,7 +203,7 @@ fun EquiposScreen(
                                 onExportTeam = {
                                     val text = PokePasteExporter.exportTeam(equipoUi.pokemonList)
                                     clipboardManager.setText(AnnotatedString(text))
-                                    Toast.makeText(context, "PokePaste del equipo copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Team PokePaste copied to clipboard", Toast.LENGTH_SHORT).show()
                                 },
                                 onRemovePokemon = { pokeId ->
                                     viewModel.solicitarEliminarPokemonDeEquipo(equipoUi.teamEntity.id, pokeId)
@@ -218,7 +219,7 @@ fun EquiposScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes equipos creados. Pulsa '+ Crear nuevo equipo' para crear tu primer equipo.",
+                            text = "You have no teams yet. Tap '+ Create New Team' to create your first team.",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A),
                             fontWeight = FontWeight.Medium,
@@ -246,7 +247,7 @@ fun EquiposScreen(
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Text(
-                        text = "Crear nuevo equipo",
+                        text = "Create New Team",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -277,22 +278,22 @@ fun EquiposScreen(
         AlertDialog(
             onDismissRequest = { viewModel.cancelarEliminarEquipo() },
             title = {
-                Text("¿Eliminar equipo?", fontWeight = FontWeight.Bold)
+                Text("Delete Team?", fontWeight = FontWeight.Bold)
             },
             text = {
-                Text("¿Estás seguro de que quieres eliminar el equipo \"${pendingTeam.name}\"? Esta acción no se puede deshacer.")
+                Text("Are you sure you want to delete the team \"${pendingTeam.name}\"? This action cannot be undone.")
             },
             confirmButton = {
                 Button(
                     onClick = { viewModel.confirmarEliminarEquipo() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                 ) {
-                    Text("Eliminar", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.cancelarEliminarEquipo() }) {
-                    Text("Cancelar", color = Color(0xFF71717A))
+                    Text("Cancel", color = Color(0xFF71717A))
                 }
             }
         )
@@ -304,22 +305,22 @@ fun EquiposScreen(
         AlertDialog(
             onDismissRequest = { viewModel.cancelarEliminarPokemonDeEquipo() },
             title = {
-                Text("¿Quitar Pokémon del equipo?", fontWeight = FontWeight.Bold)
+                Text("Remove Pokémon from Team?", fontWeight = FontWeight.Bold)
             },
             text = {
-                Text("¿Estás seguro de que quieres quitar a este Pokémon del equipo?")
+                Text("Are you sure you want to remove this Pokémon from the team?")
             },
             confirmButton = {
                 Button(
                     onClick = { viewModel.confirmarEliminarPokemonDeEquipo() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                 ) {
-                    Text("Eliminar", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.cancelarEliminarPokemonDeEquipo() }) {
-                    Text("Cancelar", color = Color(0xFF71717A))
+                    Text("Cancel", color = Color(0xFF71717A))
                 }
             }
         )
@@ -348,7 +349,7 @@ fun EquipoDetalleView(
     val reorderController = remember { ReorderDragController() }
     reorderController.onMove = onMovePokemon
 
-    val tabs = listOf("Equipo", "Debilidades", "Cobertura")
+    val tabs = listOf("Team", "Weaknesses", "Coverage")
 
     Column(
         modifier = modifier
@@ -389,7 +390,7 @@ fun EquipoDetalleView(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { isEditingName = true }) {
-                    Text("✎ Editar nombre", fontSize = 12.sp, color = Color(0xFF71717A))
+                    Text("✎ Edit Name", fontSize = 12.sp, color = Color(0xFF71717A))
                 }
             }
 
@@ -397,7 +398,7 @@ fun EquipoDetalleView(
                 onClick = {
                     val text = PokePasteExporter.exportTeam(team.pokemonList)
                     clipboardManager.setText(AnnotatedString(text))
-                    Toast.makeText(context, "PokePaste del equipo copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Team PokePaste copied to clipboard", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier
                     .size(36.dp)
@@ -453,7 +454,7 @@ fun EquipoDetalleView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Tu equipo",
+                        text = "Your Team",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF18181B)
@@ -517,12 +518,10 @@ fun EquipoDetalleView(
                                                 .background(Color(0xFFF0F0F2)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            AsyncImage(
-                                                model = poke.spriteUrl,
-                                                contentDescription = poke.nombre,
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .alpha(if (reorderController.draggedId == poke.id) 0f else 1f)
+                                            ShowdownPokemonIcon(
+                                                poke.showdownIconIndex,
+                                                poke.nombre,
+                                                Modifier.size(40.dp).alpha(if (reorderController.draggedId == poke.id) 0f else 1f)
                                             )
                                         }
 
@@ -545,7 +544,7 @@ fun EquipoDetalleView(
                                                     onDismissRequest = { isMenuExpanded = false }
                                                 ) {
                                                     DropdownMenuItem(
-                                                        text = { Text("Quitar del equipo", color = Color.Red) },
+                                                        text = { Text("Remove from Team", color = Color.Red) },
                                                         onClick = {
                                                             isMenuExpanded = false
                                                             onRemovePokemon(poke.id)
@@ -583,14 +582,14 @@ fun EquipoDetalleView(
                                     }
 
                                     Text(
-                                        text = "Objeto: ${poke.item ?: "Sin objeto"}",
+                                        text = "Item: ${poke.item ?: "No Item"}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
                                     )
 
                                     Text(
-                                        text = "Habilidad: ${poke.habilidad}",
+                                        text = "Ability: ${poke.habilidad}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF71717A),
                                         maxLines = 1
@@ -636,7 +635,7 @@ fun EquipoDetalleView(
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
                                         contentPadding = PaddingValues(vertical = 4.dp)
                                     ) {
-                                        Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("Edit", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
                             }
@@ -660,7 +659,7 @@ fun EquipoDetalleView(
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF6B2B))
-                                        Text("Añadir del PC", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
+                                        Text("Add from Box", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18181B))
                                     }
                                 }
                             }
@@ -698,7 +697,7 @@ fun EquipoDetalleView(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Añadir Pokémon al equipo",
+                    text = "Add Pokémon to Team",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
@@ -712,7 +711,7 @@ fun EquipoDetalleView(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes más Pokémon disponibles en tu caja para añadir.",
+                            text = "You have no more Pokémon in your box to add.",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A)
                         )
@@ -751,11 +750,7 @@ fun EquipoDetalleView(
                                             .background(Color(0xFFF0F0F2)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        AsyncImage(
-                                            model = poke.spriteUrl,
-                                            contentDescription = poke.nombre,
-                                            modifier = Modifier.size(36.dp)
-                                        )
+                                        ShowdownPokemonIcon(poke.showdownIconIndex, poke.nombre, Modifier.size(36.dp))
                                     }
 
                                     Column(modifier = Modifier.weight(1f)) {
@@ -766,13 +761,13 @@ fun EquipoDetalleView(
                                             color = Color(0xFF18181B)
                                         )
                                         Text(
-                                            text = "${poke.nombre} · Nv. ${poke.nivel}",
+                                            text = "${poke.nombre} · Lv. ${poke.nivel}",
                                             fontSize = 12.sp,
                                             color = Color(0xFF71717A)
                                         )
                                     }
 
-                                    Text("+ Añadir", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF6B2B))
+                                    Text("+ Add", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF6B2B))
                                 }
                             }
                         }
@@ -795,7 +790,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Añade Pokémon al equipo para analizar sus debilidades.",
+                text = "Add Pokémon to the team to analyze its weaknesses.",
                 fontSize = 14.sp,
                 color = Color(0xFF71717A)
             )
@@ -819,15 +814,15 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
 
     val topWeakText = if (topWeakItems.isNotEmpty()) {
         val names = topWeakItems.joinToString(" y ") { it.first.nombreEs }
-        "$names · $maxWeakCount/${teamMembers.size} débiles"
+        "$names · $maxWeakCount/${teamMembers.size} weak"
     } else {
-        "Equipo equilibrado sin debilidades críticas"
+        "Balanced team with no critical weaknesses"
     }
 
     val topSubtitle = if (topWeakItems.isNotEmpty()) {
-        "Revisa estas amenazas antes de combatir."
+        "Review these threats before battle."
     } else {
-        "No hay debilidades acumuladas en tu equipo."
+        "Your team has no shared weaknesses."
     }
 
     Column(
@@ -882,7 +877,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                     ) {
                         Text("×2", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    Text("débil", fontSize = 12.sp, color = Color(0xFF71717A))
+                    Text("weak", fontSize = 12.sp, color = Color(0xFF71717A))
                 }
 
                 Row(
@@ -897,7 +892,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                     ) {
                         Text("×4", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    Text("muy débil", fontSize = 12.sp, color = Color(0xFF71717A))
+                    Text("very weak", fontSize = 12.sp, color = Color(0xFF71717A))
                 }
 
                 Row(
@@ -905,7 +900,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("—", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA1A1AA))
-                    Text("sin debilidad", fontSize = 12.sp, color = Color(0xFF71717A))
+                    Text("no weakness", fontSize = 12.sp, color = Color(0xFF71717A))
                 }
             }
         }
@@ -928,7 +923,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Tipo",
+                        text = "Type",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF71717A),
@@ -945,11 +940,7 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                AsyncImage(
-                                    model = poke.spriteUrl,
-                                    contentDescription = poke.nombre,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                ShowdownPokemonIcon(poke.showdownIconIndex, poke.nombre, Modifier.size(24.dp))
                                 Text(
                                     text = (if (poke.apodo.isNotBlank()) poke.apodo else poke.nombre).take(3).replaceFirstChar { it.uppercase() },
                                     fontSize = 10.sp,
@@ -1073,14 +1064,14 @@ fun CoberturaTabContent(offensiveCoverage: CoberturaOfensivaEquipo) {
                     .padding(20.dp)
             ) {
                 Text(
-                    text = "Cobertura Ofensiva",
+                    text = "Offensive Coverage",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${offensiveCoverage.offensiveMoveCount} movimientos ofensivos analizados en total.",
+                    text = "${offensiveCoverage.offensiveMoveCount} offensive moves analyzed in total.",
                     fontSize = 13.sp,
                     color = Color(0xFFA1A1AA)
                 )
@@ -1100,7 +1091,7 @@ fun CoberturaTabContent(offensiveCoverage: CoberturaOfensivaEquipo) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Tipos amenazados por tu equipo",
+                    text = "Types Threatened by Your Team",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF18181B)
@@ -1134,7 +1125,7 @@ fun CoberturaTabContent(offensiveCoverage: CoberturaOfensivaEquipo) {
                                 )
                             }
                             Text(
-                                text = "${tipoInfo.pokemonCount} Pokémon · ${tipoInfo.moveCount} ataques",
+                                text = "${tipoInfo.pokemonCount} Pokémon · ${tipoInfo.moveCount} attacks",
                                 fontSize = 13.sp,
                                 color = Color(0xFF71717A)
                             )
@@ -1199,7 +1190,7 @@ fun EquipoCardRealItem(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Individual · ${equipo.totalPokemonStr}",
+                        text = "Single · ${equipo.totalPokemonStr}",
                         fontSize = 13.sp,
                         color = Color(0xFF71717A)
                     )
@@ -1249,7 +1240,7 @@ fun EquipoCardRealItem(
             ) {
                 if (equipo.pokemonList.isEmpty()) {
                     Text(
-                        text = "Sin Pokémon en este equipo",
+                        text = "No Pokémon on this team",
                         fontSize = 12.sp,
                         color = Color(0xFF71717A)
                     )
@@ -1263,11 +1254,7 @@ fun EquipoCardRealItem(
                                 .clickable { onRemovePokemon(item.id) },
                             contentAlignment = Alignment.Center
                         ) {
-                            AsyncImage(
-                                model = item.spriteUrl,
-                                contentDescription = item.nombre,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            ShowdownPokemonIcon(item.showdownIconIndex, item.nombre, Modifier.size(32.dp))
                         }
                     }
                 }
@@ -1305,13 +1292,13 @@ fun ModalCrearEquipoSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Crear Nuevo Equipo",
+                text = "Create New Team",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF18181B)
             )
 
-            // Selector de pestañas claras superiores: "Desde mi PC" / "Importar PokePaste"
+            // Selector de pestañas claras superiores: "From My Box" / "Import PokePaste"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1330,7 +1317,7 @@ fun ModalCrearEquipoSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Desde mi PC",
+                        text = "From My Box",
                         fontSize = 13.sp,
                         fontWeight = if (activeTab == 0) FontWeight.Bold else FontWeight.Medium,
                         color = if (activeTab == 0) Color(0xFF18181B) else Color(0xFF71717A)
@@ -1347,7 +1334,7 @@ fun ModalCrearEquipoSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Importar PokePaste",
+                        text = "Import PokePaste",
                         fontSize = 13.sp,
                         fontWeight = if (activeTab == 1) FontWeight.Bold else FontWeight.Medium,
                         color = if (activeTab == 1) Color(0xFF18181B) else Color(0xFF71717A)
@@ -1358,8 +1345,8 @@ fun ModalCrearEquipoSheet(
             OutlinedTextField(
                 value = teamName,
                 onValueChange = { teamName = it },
-                label = { Text("Nombre del equipo (Opcional)") },
-                placeholder = { Text("ej. Untitled Team 1234") },
+                label = { Text("Team Name (Optional)") },
+                placeholder = { Text("e.g. Untitled Team 1234") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -1372,13 +1359,13 @@ fun ModalCrearEquipoSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Selecciona de 1 a 6 Pokémon de tu caja:",
+                        text = "Select 1 to 6 Pokémon from your box:",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF71717A)
                     )
                     Text(
-                        text = "${selectedPokemonIds.size} / 6 seleccionados",
+                        text = "${selectedPokemonIds.size} / 6 selected",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFF6B2B)
@@ -1393,7 +1380,7 @@ fun ModalCrearEquipoSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes Pokémon en tu caja para crear un equipo. Añade Pokémon en 'Mi caja' primero.",
+                            text = "You have no Pokémon in your box to create a team. Add Pokémon to 'My Box' first.",
                             fontSize = 14.sp,
                             color = Color(0xFF71717A)
                         )
@@ -1456,11 +1443,7 @@ fun ModalCrearEquipoSheet(
                                             .background(Color(0xFFF0F0F2)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        AsyncImage(
-                                            model = item.spriteUrl,
-                                            contentDescription = item.nombre,
-                                            modifier = Modifier.size(36.dp)
-                                        )
+                                        ShowdownPokemonIcon(item.showdownIconIndex, item.nombre, Modifier.size(36.dp))
                                     }
 
                                     Column {
@@ -1471,7 +1454,7 @@ fun ModalCrearEquipoSheet(
                                             color = if (isChecked) Color.White else Color(0xFF18181B)
                                         )
                                         Text(
-                                            text = "${item.nombre} · Nv. ${item.nivel}",
+                                            text = "${item.nombre} · Lv. ${item.nivel}",
                                             fontSize = 12.sp,
                                             color = if (isChecked) Color(0xFFA1A1AA) else Color(0xFF71717A)
                                         )
@@ -1499,7 +1482,7 @@ fun ModalCrearEquipoSheet(
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     Text(
-                        text = "Guardar equipo",
+                        text = "Save Team",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1513,7 +1496,7 @@ fun ModalCrearEquipoSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Pega a continuación tu equipo en formato PokePaste / Showdown:",
+                        text = "Paste your team in PokePaste / Showdown format below:",
                         fontSize = 13.sp,
                         color = Color(0xFF71717A)
                     )
@@ -1552,7 +1535,7 @@ fun ModalCrearEquipoSheet(
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     Text(
-                        text = "Importar y crear equipo",
+                        text = "Import and Create Team",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

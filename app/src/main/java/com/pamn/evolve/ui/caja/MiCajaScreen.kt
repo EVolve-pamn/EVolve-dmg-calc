@@ -153,12 +153,15 @@ fun MiCajaScreen(
                                     .background(Color(0xFF27272A)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                val spriteToShow = selected.battleFrontSpriteUrl.ifBlank { null } ?: selected.spriteUrl
-                                AsyncImage(
-                                    model = spriteToShow,
-                                    contentDescription = selected.nombre,
-                                    modifier = Modifier.size(80.dp)
-                                )
+                                if (selected.battleFrontSpriteUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = selected.battleFrontSpriteUrl,
+                                        contentDescription = selected.nombre,
+                                        modifier = Modifier.size(80.dp)
+                                    )
+                                } else {
+                                    ShowdownPokemonIcon(selected.showdownIconIndex, selected.nombre, Modifier.size(80.dp))
+                                }
                             }
 
                             Spacer(modifier = Modifier.width(16.dp))
@@ -267,7 +270,7 @@ fun MiCajaScreen(
                                     item = selected.item
                                 )
                                 val statItems = listOf(
-                                    "PS" to calculatedStats.hp,
+                                    "HP" to calculatedStats.hp,
                                     "ATK" to calculatedStats.atk,
                                     "DEF" to calculatedStats.def,
                                     "SPA" to calculatedStats.spa,
@@ -430,12 +433,10 @@ fun MiCajaScreen(
                             .clickable { viewModel.seleccionarPokemon(item.id) },
                         contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            model = item.spriteUrl,
-                            contentDescription = item.nombre,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .alpha(if (reorderController.draggedId == item.id) 0f else 1f)
+                        ShowdownPokemonIcon(
+                            item.showdownIconIndex,
+                            item.nombre,
+                            Modifier.size(44.dp).alpha(if (reorderController.draggedId == item.id) 0f else 1f)
                         )
                     }
                 }

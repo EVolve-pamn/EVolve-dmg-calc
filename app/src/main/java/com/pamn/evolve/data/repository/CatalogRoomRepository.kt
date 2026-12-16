@@ -59,6 +59,7 @@ class CatalogRoomRepository(
     }
 
     suspend fun synchronizeIfNeeded(onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
+        apiRepository.ensureShowdownIconSheet()
         val now = System.currentTimeMillis()
         val sync = catalogDao.syncInfo()
         val complete = catalogDao.speciesCount() > 0 && catalogDao.moveCount() > 0 &&

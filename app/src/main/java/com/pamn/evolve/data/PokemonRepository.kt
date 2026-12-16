@@ -5,6 +5,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -18,29 +19,64 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /** PokeAPI importer and JSON file store. No Room database is used here. */
 class PokemonRepository(context: Context) {
     private val contextFilesDir = context.filesDir
     private val root = File(context.filesDir, "pokemon_catalog")
     private val catalog = File(root, "species.json")
-    private val boxDir = File(root, "sprites/box")
-    private val battleDir = File(root, "sprites/battle")
+    private val showdownIconSheet = File(root, "pokemonicons-sheet.png")
     private val movesFile = File(root, "moves.json")
     private val abilitiesFile = File(root, "abilities.json")
     private val itemsFile = File(root, "held_items.json")
     private val naturesFile = File(root, "natures.json")
     private val requestLimit = Semaphore(6)
+    private val speciesLimit = Semaphore(6)
 
     fun localSpriteUri(relativePath: String?): String? = relativePath
-        ?.let { Uri.fromFile(File(contextFilesDir, it)).toString() }
+        ?.let { if (it.startsWith("https://") || it.startsWith("http://")) it else Uri.fromFile(File(contextFilesDir, it)).toString() }
+
+    suspend fun ensureShowdownIconSheet(): String? = withContext(Dispatchers.IO) {
+        if (showdownIconSheet.isFile && showdownIconSheet.length() > MIN_ICON_SHEET_BYTES) {
+            return@withContext showdownIconSheet.absolutePath
+        }
+        try {
+            requestLimit.withPermit {
+                root.mkdirs()
+                val temporary = File(root, "pokemonicons-sheet.png.tmp")
+                val connection = URL(SHOWDOWN_ICON_SHEET_URL).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                connection.setRequestProperty("User-Agent", "EVolve-Android/1.0")
+                try {
+                    if (connection.responseCode !in 200..299) return@withPermit null
+                    connection.inputStream.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
+                    if (temporary.length() <= MIN_ICON_SHEET_BYTES) {
+                        temporary.delete()
+                        return@withPermit null
+                    }
+                    try {
+                        Files.move(temporary.toPath(), showdownIconSheet.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(temporary.toPath(), showdownIconSheet.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    showdownIconSheet.absolutePath
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     suspend fun loadCached(): List<PokemonSpecies> = withContext(Dispatchers.IO) {
         if (!catalog.exists()) return@withContext emptyList()
         decodeCatalog(catalog.readText()).takeIf { species ->
             species.all { item ->
                 listOfNotNull(item.boxSpritePath, item.battleFrontSpritePath, item.battleBackSpritePath)
-                    .all { File(contextFilesDir, it).isFile }
+                    .all { it.startsWith("http://") || it.startsWith("https://") || File(contextFilesDir, it).isFile }
             }
         }.orEmpty().map(::attachSpriteUris)
     }
@@ -50,12 +86,12 @@ class PokemonRepository(context: Context) {
         val saved = JSONArray(catalog.readText())
         saved.length() == 0 || !saved.getJSONObject(0).has("spriteCombateFrontal") ||
             !saved.getJSONObject(0).has("spriteCombateTrasero") ||
-            saved.getJSONObject(0).optString("spriteCajaTipo") != "gen-vii-icon"
+            saved.getJSONObject(0).optString("spriteCajaTipo") != "showdown-icons-sheet-v1"
     }
 
     suspend fun haveFreshLocalCatalogs(maxAgeMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean =
         withContext(Dispatchers.IO) {
-            listOf(catalog, movesFile, abilitiesFile, itemsFile).all { file ->
+            listOf(catalog, movesFile, abilitiesFile, itemsFile, naturesFile).all { file ->
                 file.isFile && nowMillis - file.lastModified() in 0 until maxAgeMillis
             }
         }
@@ -280,8 +316,6 @@ class PokemonRepository(context: Context) {
     ): List<PokemonSpecies> =
         withContext(Dispatchers.IO) {
             root.mkdirs()
-            boxDir.mkdirs()
-            battleDir.mkdirs()
 
             val names = mutableListOf<String>()
             var nextPage: String? = "https://pokeapi.co/api/v2/pokemon-species/?limit=1000&offset=0"
@@ -297,8 +331,11 @@ class PokemonRepository(context: Context) {
                     ?.toString()
                     ?.takeIf { it.isNotBlank() && it != "null" }
             }
-            val found = ArrayList<PokemonSpecies>(names.size)
-            names.forEachIndexed { index, name ->
+            val found = coroutineScope {
+                val channel = Channel<PokemonSpecies>(capacity = 6)
+                val completed = AtomicInteger()
+                val workers = names.map { name -> async {
+                    val pokemonSpecies = speciesLimit.withPermit {
                 val speciesJson = getJson("https://pokeapi.co/api/v2/pokemon-species/$name/")
                 val id = speciesJson.getInt("id")
                 val genderRate = speciesJson.getInt("gender_rate")
@@ -331,30 +368,14 @@ class PokemonRepository(context: Context) {
                 val moves = pokemon.getJSONArray("moves").let { array ->
                     (0 until array.length()).map { array.getJSONObject(it).getJSONObject("move").getString("name") }
                 }
-                val safeName = name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 val blackWhite = pokemon.getJSONObject("sprites").optJSONObject("versions")
                     ?.optJSONObject("generation-v")?.optJSONObject("black-white")
                 val animatedBlackWhite = blackWhite?.optJSONObject("animated")
-                val generationVIIIcons = pokemon.getJSONObject("sprites").optJSONObject("versions")
-                    ?.optJSONObject("generation-vii")?.optJSONObject("icons")
-                val generationVIcons = pokemon.getJSONObject("sprites").optJSONObject("versions")
-                    ?.optJSONObject("generation-v")?.optJSONObject("icons")
-                val boxUrl = generationVIIIcons?.optionalString("front_default")
-                    ?: generationVIcons?.optionalString("front_default")
                 val battleFrontUrl = animatedBlackWhite?.optionalString("front_default")
                     ?: blackWhite?.optionalString("front_default")
                 val battleBackUrl = animatedBlackWhite?.optionalString("back_default")
                     ?: blackWhite?.optionalString("back_default")
-                val boxPath = boxUrl?.let {
-                    downloadSprite(it, File(boxDir, "$id-$safeName.${it.spriteExtension()}"))
-                }
-                val battleFrontPath = battleFrontUrl?.let {
-                    downloadSprite(it, File(battleDir, "$id-$safeName-front.${it.spriteExtension()}"))
-                }
-                val battleBackPath = battleBackUrl?.let {
-                    downloadSprite(it, File(battleDir, "$id-$safeName-back.${it.spriteExtension()}"))
-                }
-                found += attachSpriteUris(PokemonSpecies(
+                attachSpriteUris(PokemonSpecies(
                     id = id,
                     name = speciesJson.getJSONArray("names").let { localized ->
                         (0 until localized.length()).map { localized.getJSONObject(it) }
@@ -366,14 +387,25 @@ class PokemonRepository(context: Context) {
                     abilities = abilities,
                     possibleGenders = possibleGenders,
                     baseStats = stats,
-                    boxSpritePath = boxPath,
-                    battleFrontSpritePath = battleFrontPath,
-                    battleBackSpritePath = battleBackPath,
+                    boxSpritePath = null,
+                    battleFrontSpritePath = battleFrontUrl,
+                    battleBackSpritePath = battleBackUrl,
                 ))
-                onPokemonProcessed(found.last(), index + 1, names.size)
+                    }
+                    channel.send(pokemonSpecies)
+                } }
+                val collected = ArrayList<PokemonSpecies>(names.size)
+                repeat(names.size) {
+                    val species = channel.receive()
+                    collected += species
+                    onPokemonProcessed(species, completed.incrementAndGet(), names.size)
+                }
+                workers.awaitAll()
+                channel.close()
+                collected
             }
             writeArray(catalog, encodeCatalog(found))
-            found
+            found.sortedBy { it.id }
         }
 
     private suspend fun getJson(url: String): JSONObject = requestLimit.withPermit {
@@ -392,26 +424,6 @@ class PokemonRepository(context: Context) {
         }
     }
 
-    private suspend fun downloadSprite(url: String, destination: File): String? = try {
-        requestLimit.withPermit {
-            withContext(Dispatchers.IO) {
-                val connection = URL(url).openConnection() as HttpURLConnection
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                try {
-                    if (connection.responseCode in 200..299) {
-                        connection.inputStream.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
-                        "pokemon_catalog/sprites/${destination.parentFile!!.name}/${destination.name}"
-                    } else null
-                } finally {
-                    connection.disconnect()
-                }
-            }
-        }
-    } catch (_: Exception) {
-        null // Missing optional artwork does not invalidate otherwise complete species data.
-    }
-
     private fun encodeCatalog(items: List<PokemonSpecies>) = JSONArray().apply {
         items.forEach { item ->
             put(JSONObject().apply {
@@ -423,7 +435,7 @@ class PokemonRepository(context: Context) {
                 put("generosPosibles", JSONArray(item.possibleGenders))
                 put("estadisticasBase", JSONObject(item.baseStats))
                 put("spriteCaja", item.boxSpritePath ?: JSONObject.NULL)
-                put("spriteCajaTipo", "gen-vii-icon")
+                put("spriteCajaTipo", "showdown-icons-sheet-v1")
                 put("spriteCombateFrontal", item.battleFrontSpritePath ?: JSONObject.NULL)
                 put("spriteCombateTrasero", item.battleBackSpritePath ?: JSONObject.NULL)
             })
@@ -456,8 +468,6 @@ class PokemonRepository(context: Context) {
         battleBackSpriteUri = localSpriteUri(species.battleBackSpritePath),
     )
 
-    private fun String.spriteExtension(): String = substringAfterLast('.', "png").substringBefore('?')
-
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
     private fun JSONArray?.stringsOrEmpty() = this?.strings().orEmpty()
 
@@ -475,5 +485,7 @@ class PokemonRepository(context: Context) {
 
     private companion object {
         const val BATTLE_ITEM_DATA_VERSION = 2
+        const val SHOWDOWN_ICON_SHEET_URL = "https://play.pokemonshowdown.com/sprites/pokemonicons-sheet.png?v23"
+        const val MIN_ICON_SHEET_BYTES = 50_000L
     }
 }

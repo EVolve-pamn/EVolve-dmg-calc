@@ -15,6 +15,9 @@ import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.parsePokemonTipo
 import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
+import com.pamn.evolve.ui.tools.DamageCalculator
+import com.pamn.evolve.ui.tools.DamageResult
+import com.pamn.evolve.ui.tools.MovimientoCalculadora
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +43,7 @@ data class CalculadoraUiState(
     val movimientosAtacante: List<MovimientoCalculadora> = emptyList(),
     val movimientosCalculados: List<MovimientoCalculadoUi> = emptyList(),
     val selectedMoveIndex: Int = 0,
-    val climaSeleccionado: String = "Ninguno",
+    val climaSeleccionado: String = "None",
     val estadoAtacante: String = "Normal",
     val estadoDefensor: String = "Normal",
     val boostAtkAtacante: Int = 0,
@@ -178,12 +181,12 @@ class CalculadoraViewModel(
             val moveCalcList = realMoveIds.mapNotNull { id ->
                 movesCache.find { it.id == id }?.let { moveEntry ->
                     val isStab = atacante.tipos.any { it.nombre.equals(moveEntry.type, ignoreCase = true) }
-                    val stabStr = if (isStab) "STAB ×1,5" else "STAB ×1,0"
+                    val stabStr = if (isStab) "STAB ×1.5" else "STAB ×1.0"
                     MovimientoCalculadora(
                         nombre = moveEntry.name.replaceFirstChar { it.uppercase() },
                         tipoNombre = moveEntry.type.uppercase(),
                         tipoColor = parsePokemonTipo(moveEntry.type).color,
-                        categoria = if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Físico" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Especial" else "Estado",
+                        categoria = if (moveEntry.damageCategory.equals("physical", ignoreCase = true)) "Physical" else if (moveEntry.damageCategory.equals("special", ignoreCase = true)) "Special" else "Status",
                         potencia = (moveEntry.power ?: 0).toString(),
                         stab = stabStr
                     )
@@ -270,7 +273,7 @@ class CalculadoraViewModel(
                 tipoColor = parsePokemonTipo(moveType).color,
                 categoria = moveCategory,
                 potencia = movePower.toString(),
-                stab = if (res.stabMultiplier > 1.0) "STAB ×${res.stabMultiplier}" else "STAB ×1,0",
+                stab = if (res.stabMultiplier > 1.0) "STAB ×${res.stabMultiplier}" else "STAB ×1.0",
                 damageResult = res
             )
         }
@@ -293,12 +296,13 @@ class CalculadoraViewModel(
             numeroPokedex = "#0445",
             nombre = "Garchomp",
             nivel = 50,
-            genero = "Macho",
+            genero = "Male",
             tipos = listOf(parsePokemonTipo("Dragon"), parsePokemonTipo("Ground")),
-            habilidad = "Piel tosca",
-            naturaleza = "Alegre",
+            habilidad = "Rough Skin",
+            naturaleza = "Jolly",
             notaStat = "31 IVs",
-            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"
+            spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png",
+            battleBackSpriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/445.png"
         )
 
         val sampleDefensor = PokemonCajaUiItem(
@@ -306,19 +310,19 @@ class CalculadoraViewModel(
             numeroPokedex = "#0530",
             nombre = "Excadrill",
             nivel = 50,
-            genero = "Macho",
+            genero = "Male",
             tipos = listOf(parsePokemonTipo("Ground"), parsePokemonTipo("Steel")),
-            habilidad = "Ímpetu arena",
-            naturaleza = "Firme",
+            habilidad = "Sand Rush",
+            naturaleza = "Adamant",
             notaStat = "31 IVs",
             spriteUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/530.png"
         )
 
         val sampleMoves = listOf(
-            MovimientoCalculadora("Terremoto", "TIERRA", Color(0xFFE2BF65), "Físico", "100", "STAB ×1,5"),
-            MovimientoCalculadora("Garra Dragón", "DRAGÓN", Color(0xFF6F35FC), "Físico", "80", "STAB ×1,5"),
-            MovimientoCalculadora("Roca Afilada", "ROCA", Color(0xFFB6A136), "Físico", "100", "STAB ×1,0"),
-            MovimientoCalculadora("Danza Espada", "NORMAL", Color(0xFFA8A878), "Estado", "0", "Aumento +2 Atq")
+            MovimientoCalculadora("Earthquake", "GROUND", Color(0xFFE2BF65), "Physical", "100", "STAB ×1.5"),
+            MovimientoCalculadora("Dragon Claw", "DRAGON", Color(0xFF6F35FC), "Physical", "80", "STAB ×1.5"),
+            MovimientoCalculadora("Stone Edge", "ROCK", Color(0xFFB6A136), "Physical", "100", "STAB ×1.0"),
+            MovimientoCalculadora("Swords Dance", "NORMAL", Color(0xFFA8A878), "Status", "0", "+2 Attack")
         )
 
         _uiState.update {
@@ -360,7 +364,7 @@ class CalculadoraViewModel(
                 boostDefDefensor = 0,
                 boostSpDDefensor = 0,
                 boostVelAtacante = 0,
-                climaSeleccionado = "Ninguno",
+                climaSeleccionado = "None",
                 esGolpeCritico = false
             )
         }

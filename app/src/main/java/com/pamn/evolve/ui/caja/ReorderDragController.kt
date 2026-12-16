@@ -90,10 +90,10 @@ fun DraggedPokemonOverlay(controller: ReorderDragController, pokemon: PokemonCaj
         if (controller.draggedId != null && pokemon != null && pointer != null) {
             val spriteSize = 58.dp
             val spriteSizePx = with(density) { spriteSize.toPx() }
-            AsyncImage(
-                model = pokemon.spriteUrl,
-                contentDescription = pokemon.nombre,
-                modifier = Modifier
+            ShowdownPokemonIcon(
+                pokemon.showdownIconIndex,
+                pokemon.nombre,
+                Modifier
                     .offset {
                         IntOffset(
                             x = (pointer.x - spriteSizePx / 2f).roundToInt(),
