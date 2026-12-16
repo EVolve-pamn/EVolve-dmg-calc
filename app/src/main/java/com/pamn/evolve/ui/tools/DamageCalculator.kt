@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.calculadora
+package com.pamn.evolve.ui.tools
 
 import androidx.compose.ui.graphics.Color
 import com.pamn.evolve.data.NatureEntry

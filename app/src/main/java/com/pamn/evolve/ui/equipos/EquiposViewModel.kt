@@ -12,10 +12,10 @@ import com.pamn.evolve.data.local.user.entity.PokemonEntity
 import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.caja.PokePasteParser
+import com.pamn.evolve.ui.tools.PokePasteParser
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.tools.DamageCalculator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

@@ -35,15 +35,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.caja.BackArrowIcon
-import com.pamn.evolve.ui.caja.CloseXMarkIcon
-import com.pamn.evolve.ui.caja.CopyIcon
+import com.pamn.evolve.ui.edit.BackArrowIcon
+import com.pamn.evolve.ui.edit.CloseXMarkIcon
+import com.pamn.evolve.ui.edit.CopyIcon
 import com.pamn.evolve.ui.caja.DraggedPokemonOverlay
-import com.pamn.evolve.ui.caja.PokePasteExporter
+import com.pamn.evolve.ui.tools.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.ReorderDragController
-import com.pamn.evolve.ui.caja.parsePokemonTipo
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
 
 data class AttackerTypeInfo(

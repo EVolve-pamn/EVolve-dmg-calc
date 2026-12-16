@@ -31,8 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.edit.CloseXMarkIcon
+import com.pamn.evolve.ui.edit.CopyIcon
+import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
+import com.pamn.evolve.ui.tools.PokePasteExporter
 import java.util.Locale
 
 @Composable
@@ -351,7 +354,10 @@ fun MiCajaScreen(
                                         .clip(CircleShape)
                                         .background(Color(0xFF27272A))
                                 ) {
-                                    CloseXMarkIcon(modifier = Modifier.size(18.dp), tint = Color(0xFFE53935))
+                                    CloseXMarkIcon(
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color(0xFFE53935)
+                                    )
                                 }
 
                                 Button(

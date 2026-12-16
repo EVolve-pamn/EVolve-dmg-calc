@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.caja
+package com.pamn.evolve.ui.edit
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -19,9 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -33,17 +36,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.pamn.evolve.data.AbilityEntry
-import com.pamn.evolve.data.HeldItemEntry
-import com.pamn.evolve.data.MoveEntry
 import com.pamn.evolve.data.NatureEntry
-import com.pamn.evolve.data.PokemonSpecies
-import com.pamn.evolve.data.local.user.entity.PokemonEntity
-import com.pamn.evolve.data.model.Gender
-import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.tools.DamageCalculator
+import com.pamn.evolve.ui.tools.PokePasteExporter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -898,16 +897,16 @@ fun CopyIcon(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
         drawRoundRect(
             color = tint,
             topLeft = Offset(size.width * 0.14f, size.height * 0.12f),
-            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
+            size = Size(rectWidth, rectHeight),
+            cornerRadius = CornerRadius(cornerRadius),
+            style = Stroke(strokeWidth)
         )
         drawRoundRect(
             color = tint,
             topLeft = Offset(frontLeft, frontTop),
-            size = androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
+            size = Size(rectWidth, rectHeight),
+            cornerRadius = CornerRadius(cornerRadius),
+            style = Stroke(strokeWidth)
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.pamn.evolve.ui.calculadora
 
+import com.pamn.evolve.ui.tools.CalculatedStats
+import com.pamn.evolve.ui.tools.DamageCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

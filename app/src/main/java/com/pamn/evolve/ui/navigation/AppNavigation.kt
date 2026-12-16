@@ -25,7 +25,7 @@ import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.AnadirPokemonBottomSheet
 import com.pamn.evolve.ui.caja.CajaViewModel
-import com.pamn.evolve.ui.caja.EditarPokemonScreen
+import com.pamn.evolve.ui.edit.EditarPokemonScreen
 import com.pamn.evolve.ui.caja.MiCajaScreen
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.calculadora.CalculadoraScreen

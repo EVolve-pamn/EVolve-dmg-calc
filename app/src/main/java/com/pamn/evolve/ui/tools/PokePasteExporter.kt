@@ -1,13 +1,7 @@
-package com.pamn.evolve.ui.caja
+package com.pamn.evolve.ui.tools
 
-import com.pamn.evolve.data.AbilityEntry
-import com.pamn.evolve.data.HeldItemEntry
-import com.pamn.evolve.data.MoveEntry
-import com.pamn.evolve.data.NatureEntry
-import com.pamn.evolve.data.PokemonSpecies
-import com.pamn.evolve.data.local.user.entity.PokemonEntity
-import com.pamn.evolve.data.model.Gender
 import com.pamn.evolve.data.model.Stats
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 
 object PokePasteExporter {
 

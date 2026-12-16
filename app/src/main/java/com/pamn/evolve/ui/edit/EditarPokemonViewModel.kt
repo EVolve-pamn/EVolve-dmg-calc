@@ -1,4 +1,4 @@
-package com.pamn.evolve.ui.caja
+package com.pamn.evolve.ui.edit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -13,8 +13,11 @@ import com.pamn.evolve.data.model.Gender
 import com.pamn.evolve.data.model.Stats
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
-import com.pamn.evolve.ui.calculadora.CalculatedStats
-import com.pamn.evolve.ui.calculadora.DamageCalculator
+import com.pamn.evolve.ui.caja.MovimientoUi
+import com.pamn.evolve.ui.caja.PokemonCajaUiItem
+import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.tools.CalculatedStats
+import com.pamn.evolve.ui.tools.DamageCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
