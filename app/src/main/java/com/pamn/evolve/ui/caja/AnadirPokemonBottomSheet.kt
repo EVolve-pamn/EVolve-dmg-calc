@@ -345,7 +345,8 @@ fun AnadirPokemonBottomSheet(
                             .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF6B2B),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             disabledContainerColor = Color(0xFFD4D4D8)
                         )
                     ) {
@@ -353,7 +354,7 @@ fun AnadirPokemonBottomSheet(
                             text = "Importar a la caja",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                 }

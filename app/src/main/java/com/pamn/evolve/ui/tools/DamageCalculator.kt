@@ -553,3 +553,75 @@ object DamageCalculator {
         )
     }
 }
+
+data class DomainTypeInfo(
+    val nombreEs: String,
+    val nombreEn: String
+)
+
+data class TeamWeaknessItem(
+    val typeInfo: DomainTypeInfo,
+    val multipliers: List<Double>,
+    val weakCount: Int
+)
+
+data class TeamWeaknessAnalysis(
+    val matrix: List<TeamWeaknessItem> = emptyList(),
+    val maxWeakCount: Int = 0,
+    val topWeakItems: List<TeamWeaknessItem> = emptyList(),
+    val topWeakText: String = "",
+    val topSubtitle: String = ""
+)
+
+fun DamageCalculator.calculateTeamWeaknesses(teamMemberTypes: List<List<String>>): TeamWeaknessAnalysis {
+    val domainTypesList = listOf(
+        DomainTypeInfo("Normal", "normal"),
+        DomainTypeInfo("Fuego", "fire"),
+        DomainTypeInfo("Agua", "water"),
+        DomainTypeInfo("Planta", "grass"),
+        DomainTypeInfo("Eléctrico", "electric"),
+        DomainTypeInfo("Hielo", "ice"),
+        DomainTypeInfo("Lucha", "fighting"),
+        DomainTypeInfo("Veneno", "poison"),
+        DomainTypeInfo("Tierra", "ground"),
+        DomainTypeInfo("Volador", "flying"),
+        DomainTypeInfo("Psíquico", "psychic"),
+        DomainTypeInfo("Bicho", "bug"),
+        DomainTypeInfo("Roca", "rock"),
+        DomainTypeInfo("Fantasma", "ghost"),
+        DomainTypeInfo("Dragón", "dragon"),
+        DomainTypeInfo("Siniestro", "dark"),
+        DomainTypeInfo("Acero", "steel"),
+        DomainTypeInfo("Hada", "fairy")
+    )
+
+    val matrix = domainTypesList.map { atkType ->
+        val multipliers = teamMemberTypes.map { memberTypes ->
+            val memberTypesEn = memberTypes.map { mapSpanishTypeToEnglish(it) }
+            getTotalTypeEffectiveness(atkType.nombreEn, memberTypesEn)
+        }
+        val weakCount = multipliers.count { it >= 2.0 }
+        TeamWeaknessItem(atkType, multipliers, weakCount)
+    }
+
+    val maxWeakCount = matrix.maxOfOrNull { it.weakCount } ?: 0
+    val topWeakItems = if (maxWeakCount >= 2) {
+        matrix.filter { it.weakCount == maxWeakCount }
+    } else emptyList()
+
+    val topWeakText = if (topWeakItems.isNotEmpty()) {
+        val names = topWeakItems.joinToString(" y ") { it.typeInfo.nombreEs }
+        "$names · $maxWeakCount/${teamMemberTypes.size} débiles"
+    } else {
+        "Equipo equilibrado sin debilidades críticas"
+    }
+
+    val topSubtitle = if (topWeakItems.isNotEmpty()) {
+        "Revisa estas amenazas antes de combatir."
+    } else {
+        "No hay debilidades acumuladas en tu equipo."
+    }
+
+    return TeamWeaknessAnalysis(matrix, maxWeakCount, topWeakItems, topWeakText, topSubtitle)
+}
+

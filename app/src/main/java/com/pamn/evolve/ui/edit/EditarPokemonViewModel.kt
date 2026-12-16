@@ -113,10 +113,14 @@ class EditarPokemonViewModel(
 
                     var abilityName = pokemon.habilidad
                     var moveIds = _uiState.value.equippedMoveIds
+                    var currentEvs = pokemon.evs
+                    var currentIvs = pokemon.ivs
 
                     if (userRepository != null) {
                         val editData = userRepository.getPokemonForEdit(pokemon.id)
                         if (editData != null) {
+                            currentEvs = editData.pokemon.evs
+                            currentIvs = editData.pokemon.ivs
                             val savedAbilityName = abilitiesList.find { it.id == editData.pokemon.abilityId }?.name
                             if (savedAbilityName != null) {
                                 abilityName = savedAbilityName
@@ -152,6 +156,8 @@ class EditarPokemonViewModel(
                             catalogItems = itemsList,
                             habilidad = if (current.habilidad.isBlank()) abilityName else current.habilidad,
                             equippedMoveIds = moveIds,
+                            evs = currentEvs,
+                            ivs = currentIvs,
                             isLoading = false
                         )
                     }

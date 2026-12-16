@@ -12,10 +12,12 @@ import com.pamn.evolve.data.local.user.entity.PokemonEntity
 import com.pamn.evolve.data.local.user.entity.TeamEntity
 import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
+import com.pamn.evolve.ui.tools.DamageCalculator
+import com.pamn.evolve.ui.tools.TeamWeaknessAnalysis
+import com.pamn.evolve.ui.tools.calculateTeamWeaknesses
 import com.pamn.evolve.ui.tools.PokePasteParser
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.toPokemonCajaUiItem
-import com.pamn.evolve.ui.tools.DamageCalculator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +41,8 @@ data class EquipoConPokemonUi(
     val totalPokemonStr: String,
     val isActive: Boolean,
     val pokemonList: List<PokemonCajaUiItem>,
-    val coberturaOfensiva: CoberturaOfensivaEquipo = CoberturaOfensivaEquipo()
+    val coberturaOfensiva: CoberturaOfensivaEquipo = CoberturaOfensivaEquipo(),
+    val weaknessAnalysis: TeamWeaknessAnalysis = TeamWeaknessAnalysis()
 )
 
 data class CoberturaTipoUi(val tipo: String, val pokemonCount: Int, val moveCount: Int)
@@ -163,6 +166,9 @@ class EquiposViewModel(
                             moveIds = moveIds
                         )
                     }
+                    val teamMemberTypes = teamPokeUiList.map { p -> p.tipos.map { t -> t.nombre } }
+                    val weaknessAnalysis = DamageCalculator.calculateTeamWeaknesses(teamMemberTypes)
+
                     EquipoConPokemonUi(
                         teamEntity = twp.team,
                         indexFormatted = String.format(java.util.Locale.US, "%02d", index + 1),
@@ -171,7 +177,8 @@ class EquiposViewModel(
                         totalPokemonStr = "${teamPokeUiList.size}/6",
                         isActive = index == _uiState.value.selectedIndex,
                         pokemonList = teamPokeUiList,
-                        coberturaOfensiva = calculateOffensiveCoverage(teamPokeUiList)
+                        coberturaOfensiva = calculateOffensiveCoverage(teamPokeUiList),
+                        weaknessAnalysis = weaknessAnalysis
                     )
                 }
 

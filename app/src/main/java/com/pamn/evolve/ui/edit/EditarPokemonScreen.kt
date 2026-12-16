@@ -41,6 +41,7 @@ import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.parsePokemonTipo
+import com.pamn.evolve.ui.tools.PokemonEsTranslator
 import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.tools.PokePasteExporter
 
@@ -362,7 +363,7 @@ fun EditarPokemonScreen(
                                                     .background(parsePokemonTipo(moveEntry.type).color)
                                             )
                                             Text(
-                                                text = moveEntry.name.replaceFirstChar { it.uppercase() },
+                                                text = PokemonEsTranslator.traducirMovimiento(moveEntry.name),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF18181B)
@@ -428,7 +429,7 @@ fun EditarPokemonScreen(
                         // 1. Mini-desplegable Habilidad
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = uiState.habilidad,
+                                value = PokemonEsTranslator.traducirHabilidad(uiState.habilidad),
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Habilidad") },
@@ -455,7 +456,7 @@ fun EditarPokemonScreen(
                             ) {
                                 abilityDisplayNames.forEach { abName ->
                                     DropdownMenuItem(
-                                        text = { Text(abName) },
+                                        text = { Text(PokemonEsTranslator.traducirHabilidad(abName)) },
                                         onClick = {
                                             viewModel.actualizarHabilidad(abName)
                                             viewModel.setAbilityDropdownExpanded(false)
@@ -468,13 +469,14 @@ fun EditarPokemonScreen(
                         // 2. Mini-desplegable Naturaleza
                         Box(modifier = Modifier.fillMaxWidth()) {
                             fun formatNatureDisplay(nature: NatureEntry?): String {
-                                if (nature == null) return uiState.naturaleza
+                                val translatedName = PokemonEsTranslator.traducirNaturaleza(nature?.name ?: uiState.naturaleza)
+                                if (nature == null) return translatedName
                                 val inc = formatStatShort(nature.increasedStat)
                                 val dec = formatStatShort(nature.decreasedStat)
                                 return if (inc != null && dec != null && inc != dec) {
-                                    "${nature.name} (+$inc, -$dec)"
+                                    "$translatedName (+$inc, -$dec)"
                                 } else {
-                                    "${nature.name} (Neutra)"
+                                    "$translatedName (Neutra)"
                                 }
                             }
 
@@ -528,7 +530,7 @@ fun EditarPokemonScreen(
                         // 3. Mini-desplegable Objeto equipado
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = uiState.objeto ?: "Sin objeto",
+                                value = PokemonEsTranslator.traducirObjeto(uiState.objeto),
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Objeto equipado") },
@@ -566,7 +568,7 @@ fun EditarPokemonScreen(
                                 }
                                 filteredItems.forEach { itemEntry ->
                                     DropdownMenuItem(
-                                        text = { Text(PokePasteExporter.formatTitle(itemEntry.name)) },
+                                        text = { Text(PokemonEsTranslator.traducirObjeto(itemEntry.name)) },
                                         onClick = {
                                             viewModel.actualizarObjeto(itemEntry.name)
                                             viewModel.setItemDropdownExpanded(false)
@@ -644,14 +646,14 @@ fun EditarPokemonScreen(
                     .heightIn(min = 48.dp)
                     .shadow(4.dp, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
                 Text(
                     text = "Guardar cambios",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -762,7 +764,7 @@ fun EditarPokemonScreen(
                                                 .background(parsePokemonTipo(moveEntry.type).color)
                                         )
                                         Text(
-                                            text = moveEntry.name.replaceFirstChar { it.uppercase() },
+                                            text = PokemonEsTranslator.traducirMovimiento(moveEntry.name),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF18181B)

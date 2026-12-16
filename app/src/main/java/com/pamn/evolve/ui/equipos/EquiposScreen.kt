@@ -42,7 +42,6 @@ import com.pamn.evolve.ui.caja.DraggedPokemonOverlay
 import com.pamn.evolve.ui.tools.PokePasteExporter
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.caja.ReorderDragController
-import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
 
 data class AttackerTypeInfo(
@@ -802,32 +801,14 @@ fun DebilidadesTabContent(team: EquipoConPokemonUi) {
         return
     }
 
-    val matrix = allTypesList.map { atkType ->
-        val multipliers = teamMembers.map { poke ->
-            val memberTypesEn = poke.tipos.map { mapSpanishTypeToEnglish(it.nombre) }
-            DamageCalculator.getTotalTypeEffectiveness(atkType.nombreEn, memberTypesEn)
-        }
-        val weakCount = multipliers.count { it >= 2.0 }
-        Triple(atkType, multipliers, weakCount)
+    val analysis = team.weaknessAnalysis
+    val matrix = analysis.matrix.map { item ->
+        val atkType = allTypesList.find { it.nombreEn == item.typeInfo.nombreEn } ?: allTypesList.first()
+        Triple(atkType, item.multipliers, item.weakCount)
     }
 
-    val maxWeakCount = matrix.maxOfOrNull { it.third } ?: 0
-    val topWeakItems = if (maxWeakCount >= 2) {
-        matrix.filter { it.third == maxWeakCount }
-    } else emptyList()
-
-    val topWeakText = if (topWeakItems.isNotEmpty()) {
-        val names = topWeakItems.joinToString(" y ") { it.first.nombreEs }
-        "$names · $maxWeakCount/${teamMembers.size} débiles"
-    } else {
-        "Equipo equilibrado sin debilidades críticas"
-    }
-
-    val topSubtitle = if (topWeakItems.isNotEmpty()) {
-        "Revisa estas amenazas antes de combatir."
-    } else {
-        "No hay debilidades acumuladas en tu equipo."
-    }
+    val topWeakText = analysis.topWeakText
+    val topSubtitle = analysis.topSubtitle
 
     Column(
         modifier = Modifier

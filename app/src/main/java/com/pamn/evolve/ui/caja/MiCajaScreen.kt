@@ -35,6 +35,7 @@ import com.pamn.evolve.ui.edit.CloseXMarkIcon
 import com.pamn.evolve.ui.edit.CopyIcon
 import com.pamn.evolve.ui.tools.DamageCalculator
 import com.pamn.evolve.ui.theme.EVolveTheme
+import com.pamn.evolve.ui.tools.PokemonEsTranslator
 import com.pamn.evolve.ui.tools.PokePasteExporter
 import java.util.Locale
 
@@ -239,7 +240,7 @@ fun MiCajaScreen(
                                                                 .background(mov.colorTipo)
                                                         )
                                                         Text(
-                                                            text = mov.nombre,
+                                                            text = PokemonEsTranslator.traducirMovimiento(mov.nombre),
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = Color.White,
@@ -364,7 +365,7 @@ fun MiCajaScreen(
                                     onClick = { onEditarClick(selected) },
                                     modifier = Modifier.heightIn(min = 40.dp),
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
                                     EditIcon(modifier = Modifier.size(16.dp), tint = Color.White)
@@ -513,7 +514,7 @@ fun MiCajaScreen(
                         onClick = {
                             viewModel.importarPokePaste(pokePasteInput)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B2B))
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) {
                         Text("Importar", fontWeight = FontWeight.Bold)
                     }

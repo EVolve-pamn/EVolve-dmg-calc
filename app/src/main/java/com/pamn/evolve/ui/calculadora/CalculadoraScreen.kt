@@ -32,6 +32,7 @@ import com.pamn.evolve.data.repository.CatalogRoomRepository
 import com.pamn.evolve.data.repository.UserDataRepository
 import com.pamn.evolve.ui.caja.PokemonCajaUiItem
 import com.pamn.evolve.ui.theme.EVolveTheme
+import com.pamn.evolve.ui.tools.PokemonEsTranslator
 
 data class ClimaInfo(val nombre: String, val color: Color)
 
@@ -367,7 +368,7 @@ fun CalculadoraScreen(
                                                 .background(mov.tipoColor)
                                         )
                                         Text(
-                                            text = mov.nombre,
+                                            text = PokemonEsTranslator.traducirMovimiento(mov.nombre),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) Color.White else Color(0xFF18181B),
